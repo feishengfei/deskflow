@@ -1,0 +1,11 @@
+version=4
+# Detect x.y.z+rN and convert it to deskflow-x.y.z~rN.tar.gz
+opts=\
+  "searchmode=plain,\
+  repack,\
+  dversionmangle=auto,\
+  repacksuffix=+dfsg,\
+  filenamemangle=s/([\d\.]+\~r\d)/deskflow-$1.tar.gz/, \
+  uversionmangle=s/\+r(\d+)$/~r$1/" \
+  https://api.github.com/repos/deskflow/deskflow/releases \
+  https://api.github.com/repos/deskflow/deskflow/tarball/([\d\.]+\+r\d)
