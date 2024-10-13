@@ -15,7 +15,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#ifndef COMMANDTHREAD_H
+#define COMMANDTHREAD_H
 
 #include <QObject>
 #include <QStringList>
@@ -37,3 +38,5 @@ private:
   QStringList m_Arguments;
   QString m_Input;
 };
+
+#endif // COMMANDTHREAD_H

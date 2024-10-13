@@ -15,7 +15,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#pragma once
+
+#if !defined(HOTKEYDIALOG_H)
+
+#define HOTKEYDIALOG_H
 
 #include "Hotkey.h"
 #include "ui_HotkeyDialogBase.h"
@@ -43,3 +46,5 @@ protected:
 private:
   Hotkey &m_Hotkey;
 };
+
+#endif

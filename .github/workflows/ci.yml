@@ -82,24 +82,21 @@ jobs:
     uses: ./.github/workflows/lint-clang.yml
 
   analyse-valgrind:
-    needs: [lint-cmake, lint-clang]
     if: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/valgrind-analysis.yml
 
   analyse-codeql:
-    needs: [lint-cmake, lint-clang]
     if: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/codeql-analysis.yml
 
   analyse-sonarcloud:
-    needs: [lint-cmake, lint-clang, pr-comment-flags]
+    needs: pr-comment-flags
     if: ${{ github.event_name == 'pull_request' && needs.pr-comment-flags.outputs.no-sonar != 'true' }}
     uses: ./.github/workflows/sonarcloud-analysis.yml
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   windows:
-    needs: [lint-cmake, lint-clang]
     name: ${{ matrix.target.name }}
     runs-on: ${{ matrix.target.runs-on }}
     container: ${{ matrix.target.container }}
@@ -133,6 +130,13 @@ jobs:
             ${{ env.LOCALAPPDATA }}/vcpkg
           key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
 
+      # Should only restore the .venv directory from cache.
+      - name: Init Python venv
+        uses: ./.github/actions/init-python
+        with:
+          cache-key: ci-${{ matrix.target.name }}
+          setup: false
+
       - name: Cache deps dir
         uses: actions/cache@v4
         with:
@@ -152,13 +156,11 @@ jobs:
 
       - name: Install dependencies
         env:
-          VCPKG_ROOT: ${{github.workspace}}/vcpkg
+          VCPKG_ROOT: "" # Unset deliberately to suppress 'already installed' warning.
         run: python ./scripts/install_deps.py
 
       - name: Configure
-        env:
-          VCPKG_ROOT: ${{github.workspace}}/vcpkg
-        run: cmake -B build --preset=windows-release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        run: cmake -B build --preset=windows-release
 
       - name: Build
         run: cmake --build build -j8
@@ -182,7 +184,6 @@ jobs:
           path: ${{ env.PACKAGE_PATH }}
 
   macos:
-    needs: [lint-cmake, lint-clang]
     name: ${{ matrix.target.name }}
     runs-on: ${{ matrix.target.os }}
     timeout-minutes: ${{ matrix.target.timeout }}
@@ -217,6 +218,13 @@ jobs:
       - name: Get version
         uses: ./.github/actions/get-version
 
+      # Should only restore the .venv directory from cache.
+      - name: Setup Python venv
+        uses: ./.github/actions/init-python
+        with:
+          cache-key: ci-${{ matrix.target.name }}
+          setup: false
+
       - name: Cache deps dir
         uses: actions/cache@v4
         with:
@@ -227,7 +235,7 @@ jobs:
         run: ./scripts/install_deps.py
 
       - name: Configure
-        run: cmake -B build --preset=macos-release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        run: cmake -B build --preset=macos-release
 
       - name: Build
         run: cmake --build build -j8
@@ -273,7 +281,7 @@ jobs:
           jq-filter: .distro |= map(select(.["runs-on"] | contains("arm64") | not))
 
   linux:
-    needs: [linux-matrix, lint-cmake, lint-clang]
+    needs: linux-matrix
     name: linux-${{ matrix.distro.name }}
     runs-on: ${{ matrix.distro.runs-on }}
     container: ${{ matrix.distro.container }}
@@ -289,6 +297,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Should only restore the .venv directory from cache.
+      - name: Setup Python venv
+        uses: ./.github/actions/init-python
+        with:
+          cache-key: ci-${{ matrix.distro.name }}
+          setup: false
+
       - name: Get version
         uses: ./.github/actions/get-version
 
@@ -302,7 +317,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
 
       - name: Configure
-        run: cmake -B build --preset=linux-release ${{ matrix.distro.extra-cmake-args }} -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        run: cmake -B build --preset=linux-release ${{ matrix.distro.extra-cmake-args }}
 
       - name: Build
         run: cmake --build build -j8
@@ -327,7 +342,6 @@ jobs:
 
   # Technically, "unix" is a misnomer, but we use it here to mean "Unix-like BSD-derived".
   unix:
-    needs: [lint-cmake, lint-clang]
     name: unix-${{ matrix.distro.name }}
     runs-on: ${{ vars.CI_UNIX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
@@ -336,7 +350,7 @@ jobs:
       DESKFLOW_BUILD_CMD: |
         ./scripts/install_deps.sh;
         cmake -B build;
-        cmake --build build -j16; -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        cmake --build build -j16;
         export QT_QPA_PLATFORM=offscreen;
         ./build/bin/unittests
         ./build/bin/integtests

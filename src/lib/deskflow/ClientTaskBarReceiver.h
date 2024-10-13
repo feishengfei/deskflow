@@ -16,7 +16,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#ifndef CCLIENTTASKBARRECEIVER_H
+#define CCLIENTTASKBARRECEIVER_H
 
 #include "arch/IArchTaskBarReceiver.h"
 #include "base/String.h"
@@ -93,3 +94,5 @@ private:
 
 IArchTaskBarReceiver *createTaskBarReceiver(
     const BufferedLogOutputter *logBuffer, IEventQueue *events);
+
+#endif
