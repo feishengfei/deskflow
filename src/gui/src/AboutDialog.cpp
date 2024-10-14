@@ -28,20 +28,9 @@
 
 using namespace deskflow::gui;
 
-//
-// AboutDialog::Deps
-//
-
-bool AboutDialog::Deps::isDarkMode() const { return ::isDarkMode(); }
-
-//
-// AboutDialog
-//
-
-AboutDialog::AboutDialog(QMainWindow *parent, std::shared_ptr<Deps> deps)
+AboutDialog::AboutDialog(MainWindow *parent)
     : QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint),
-      Ui::AboutDialogBase(),
-      m_pDeps(deps) {
+      Ui::AboutDialogBase() {
 
   setupUi(this);
 
@@ -76,7 +65,7 @@ void AboutDialog::setLogo(const char *const &filename) const {
 }
 
 void AboutDialog::updateLogo() const {
-  if (m_pDeps->isDarkMode()) {
+  if (isDarkMode()) {
     qDebug("showing dark logo");
     setLogo(":/image/logo-dark.png");
   } else {

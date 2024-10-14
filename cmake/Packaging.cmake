@@ -100,7 +100,7 @@ macro(configure_linux_packaging)
   message(VERBOSE "Configuring Linux packaging")
 
   set(CPACK_PACKAGE_VERSION ${DESKFLOW_VERSION_LINUX})
-  set(CPACK_GENERATOR "DEB;RPM")
+  set(CPACK_GENERATOR "DEB;RPM;TGZ")
 
   set(CPACK_DEBIAN_PACKAGE_MAINTAINER ${DESKFLOW_MAINTAINER})
   set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
@@ -113,6 +113,13 @@ macro(configure_linux_packaging)
   # up by shlibdeps on Ubuntu 22 (though not a problem on Ubuntu 24 and Debian
   # 12), so we must add it manually.
   set(CPACK_DEBIAN_PACKAGE_DEPENDS "qt6-qpa-plugins")
+
+  # The default for CMake seems to be /usr/local, which seems uncommon. While
+  # the default /usr/local prefix causes the app to appear on Debian and Fedora,
+  # it doesn't seem to appear on Arch Linux. Setting the prefix to /usr seems to
+  # work on a wider variety of distros, and that also seems to be where most
+  # apps install to.
+  set(CMAKE_INSTALL_PREFIX /usr)
 
   set(source_desktop_file ${DESKFLOW_PROJECT_RES_DIR}/dist/linux/app.desktop.in)
   set(configured_desktop_file ${PROJECT_BINARY_DIR}/app.desktop)

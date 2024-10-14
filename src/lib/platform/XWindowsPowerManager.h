@@ -15,7 +15,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#pragma once
+#ifndef XWINDOWSPOWERMANAGER_H
+#define XWINDOWSPOWERMANAGER_H
 
 class XWindowsPowerManager {
 public:
@@ -35,3 +36,5 @@ public:
   XWindowsPowerManager(const XWindowsPowerManager &) = delete;
   XWindowsPowerManager &operator=(const XWindowsPowerManager &) = delete;
 };
+
+#endif // XWINDOWSPOWERMANAGER_H

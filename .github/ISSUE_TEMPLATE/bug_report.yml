@@ -54,30 +54,11 @@ body:
       options:
         - label: Windows
         - label: macOS
-        - label: Linux (X11)
-        - label: Linux (Wayland)
+        - label: Linux
         - label: BSD-derived
         - label: Other
     validations:
       required: true
-
-  - type: checkboxes
-    id: linux-wayland
-    attributes:
-      label: Wayland on Linux
-      description: If you using Wayland on Linux, please review the [known issues](https://github.com/deskflow/deskflow/discussions/7499) before reporting.
-      options:
-        - label: I have reviewed the Wayland known issues and my issue is new
-        - label: I am not using Wayland on Linux
-
-  - type: checkboxes
-    id: mac-signcheck
-    attributes:
-      label: Signing on mac os
-      description: If you using Mac os, and the app seams to just crash try [Apple's Solution](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) before reporting.
-      options:
-        - label: I have authorized the application to run on my mac
-        - label: I am not using Mac os
 
   - type: textarea
     id: os-version

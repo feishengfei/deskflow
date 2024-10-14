@@ -25,7 +25,7 @@ add_library(net STATIC ${sources})
 
 target_link_libraries(
   net
-  PUBLIC OpenSSL::SSL OpenSSL::Crypto
+  PUBLIC ${OPENSSL_LIBRARIES}
   PRIVATE mt io)
 
 if(WIN32)

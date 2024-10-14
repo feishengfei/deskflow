@@ -16,7 +16,9 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#if !defined(ACTION_H)
+
+#define ACTION_H
 
 #include "KeySequence.h"
 
@@ -98,3 +100,5 @@ private:
 typedef QList<Action> ActionList;
 
 QTextStream &operator<<(QTextStream &outStream, const Action &action);
+
+#endif

@@ -15,7 +15,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#pragma once
+
+#if !defined(KEYSEQUENCEWIDGET__H)
+
+#define KEYSEQUENCEWIDGET__H
 
 #include <QPushButton>
 
@@ -72,3 +75,5 @@ private:
   QString m_KeyPrefix;
   QString m_KeyPostfix;
 };
+
+#endif

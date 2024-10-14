@@ -16,7 +16,9 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#if !defined(ACTIONDIALOG_H)
+
+#define ACTIONDIALOG_H
 
 #include <QDialog>
 
@@ -52,3 +54,5 @@ private:
 
   QButtonGroup *m_pButtonGroupType;
 };
+
+#endif

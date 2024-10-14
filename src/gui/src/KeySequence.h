@@ -16,7 +16,9 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#if !defined(KEYSEQUENCE_H)
+
+#define KEYSEQUENCE_H
 
 #include <QList>
 #include <QString>
@@ -52,3 +54,5 @@ private:
 
   static QString keyToString(int key);
 };
+
+#endif

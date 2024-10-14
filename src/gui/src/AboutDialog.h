@@ -18,32 +18,25 @@
 
 #pragma once
 
+#include "MainWindow.h"
+#include "gui/VersionChecker.h"
 #include "ui_AboutDialogBase.h"
 
 #include <QDialog>
-#include <QMainWindow>
 
 class QWidget;
 class QString;
 
 class AboutDialog : public QDialog, public Ui::AboutDialogBase {
   Q_OBJECT
-
 public:
-  struct Deps {
-    virtual ~Deps() = default;
-    virtual bool isDarkMode() const;
-  };
-
-  explicit AboutDialog(
-      QMainWindow *parent,
-      std::shared_ptr<Deps> deps = std::make_shared<Deps>());
+  explicit AboutDialog(MainWindow *parent);
   int exec() override;
 
 private:
-  std::shared_ptr<Deps> m_pDeps;
-
+  VersionChecker m_versionChecker;
   void updateLogo() const;
   void setLogo(const char *const &filename) const;
-  QString importantDevelopers() const;
+
+  virtual QString importantDevelopers() const;
 };

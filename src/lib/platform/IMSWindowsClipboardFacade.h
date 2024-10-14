@@ -16,7 +16,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#pragma once
+#ifndef IMWINDOWSCLIPBOARDFACADE
+#define IMWINDOWSCLIPBOARDFACADE
 
 #include "common/IInterface.h"
 
@@ -30,3 +31,5 @@ public:
   virtual void write(HANDLE win32Data, UINT win32Format) = 0;
   virtual ~IMSWindowsClipboardFacade() {}
 };
+
+#endif
