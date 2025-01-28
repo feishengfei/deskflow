@@ -15,15 +15,19 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef DESKFLOW_CORE_CLIENTARGS_H
-#define DESKFLOW_CORE_CLIENTARGS_H
+#pragma once
 
 #include "ArgsBase.h"
 
 namespace deskflow {
-enum ClientScrollDirection { SERVER = 1, INVERT_SERVER = -1 };
+enum ClientScrollDirection
+{
+  SERVER = 1,
+  INVERT_SERVER = -1
+};
 
-class ClientArgs : public ArgsBase {
+class ClientArgs : public ArgsBase
+{
 
   /// Public functions
 public:
@@ -33,8 +37,7 @@ public:
 
 public:
   int m_yscroll = 0;
-  bool m_enableLangSync =
-      false; /// @brief Should keyboard input be in same language as on server
+  bool m_enableLangSync = false; /// @brief Should keyboard input be in same language as on server
 
   /**
    * @brief m_clientScrollDirection
@@ -54,5 +57,3 @@ public:
   std::string m_serverAddress;
 };
 } // namespace deskflow
-
-#endif // DESKFLOW_CORE_CLIENTARGS_H

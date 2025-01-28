@@ -29,7 +29,8 @@
 #define ARCH_TASKBAR ArchTaskBarWindows
 
 //! Win32 implementation of IArchTaskBar
-class ArchTaskBarWindows : public IArchTaskBar {
+class ArchTaskBarWindows : public IArchTaskBar
+{
 public:
   ArchTaskBarWindows();
   virtual ~ArchTaskBarWindows();
@@ -56,15 +57,16 @@ public:
   virtual void updateReceiver(IArchTaskBarReceiver *);
 
 private:
-  class ReceiverInfo {
+  class ReceiverInfo
+  {
   public:
     UINT m_id;
   };
 
-  typedef std::map<IArchTaskBarReceiver *, ReceiverInfo> ReceiverToInfoMap;
-  typedef std::map<UINT, ReceiverToInfoMap::iterator> CIDToReceiverMap;
-  typedef std::vector<UINT> CIDStack;
-  typedef std::map<HWND, bool> Dialogs;
+  using ReceiverToInfoMap = std::map<IArchTaskBarReceiver *, ReceiverInfo>;
+  using CIDToReceiverMap = std::map<UINT, ReceiverToInfoMap::iterator>;
+  using CIDStack = std::vector<UINT>;
+  using Dialogs = std::map<HWND, bool>;
 
   UINT getNextID();
   void recycleID(UINT);
@@ -74,8 +76,7 @@ private:
   void updateIcon(UINT);
   void addAllIcons();
   void removeAllIcons();
-  void
-  modifyIconNoLock(ReceiverToInfoMap::const_iterator, DWORD taskBarMessage);
+  void modifyIconNoLock(ReceiverToInfoMap::const_iterator, DWORD taskBarMessage);
   void removeIconNoLock(UINT id);
   void handleIconMessage(IArchTaskBarReceiver *, LPARAM);
 

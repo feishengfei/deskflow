@@ -14,8 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef DESKFLOW_LANGUAGESLANGUAGEMANAGER_H
-#define DESKFLOW_LANGUAGESLANGUAGEMANAGER_H
+#pragma once
 
 #include "base/String.h"
 #include "deskflow/AppUtil.h"
@@ -25,14 +24,13 @@ namespace deskflow {
 
 namespace languages {
 
-class LanguageManager {
+class LanguageManager
+{
   std::vector<String> m_remoteLanguages;
   std::vector<String> m_localLanguages;
 
 public:
-  explicit LanguageManager(
-      const std::vector<String> &localLanguages =
-          AppUtil::instance().getKeyboardLayoutList());
+  explicit LanguageManager(const std::vector<String> &localLanguages = AppUtil::instance().getKeyboardLayoutList());
 
   /**
    * @brief setRemoteLanguages sets remote languages
@@ -76,5 +74,3 @@ public:
 } // namespace languages
 
 } // namespace deskflow
-
-#endif // DESKFLOW_LANGUAGESLANGUAGEMANAGER_H

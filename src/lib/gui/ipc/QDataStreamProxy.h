@@ -14,20 +14,24 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+#pragma once
 
 #include <QTcpSocket>
 
 /**
  * @brief Useful for overriding QDataStream.
  */
-class QDataStreamProxy {
+class QDataStreamProxy
+{
 public:
   explicit QDataStreamProxy() = default;
-  explicit QDataStreamProxy(QTcpSocket *socket)
-      : m_Stream(std::make_unique<QDataStream>(socket)) {}
+  explicit QDataStreamProxy(QTcpSocket *socket) : m_Stream(std::make_unique<QDataStream>(socket))
+  {
+  }
   virtual ~QDataStreamProxy() = default;
 
-  virtual qint64 writeRawData(const char *data, int len) {
+  virtual qint64 writeRawData(const char *data, int len)
+  {
     assert(m_Stream);
     return m_Stream->writeRawData(data, len);
   }

@@ -32,10 +32,10 @@ class Event;
 class EventQueueTimer;
 
 //! X11 screen saver implementation
-class XWindowsScreenSaver : public IScreenSaver {
+class XWindowsScreenSaver : public IScreenSaver
+{
 public:
-  XWindowsScreenSaver(
-      Display *, Window, void *eventTarget, IEventQueue *events);
+  XWindowsScreenSaver(Display *, Window, void *eventTarget, IEventQueue *events);
   XWindowsScreenSaver(XWindowsScreenSaver const &) = delete;
   XWindowsScreenSaver(XWindowsScreenSaver &&) = delete;
   virtual ~XWindowsScreenSaver();
@@ -116,7 +116,7 @@ private:
   bool isDPMSActivated() const;
 
 private:
-  typedef std::map<Window, long> WatchList;
+  using WatchList = std::map<Window, long>;
 
   // the X display
   Display *m_display;

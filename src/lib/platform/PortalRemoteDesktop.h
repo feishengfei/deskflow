@@ -18,23 +18,16 @@
 
 #pragma once
 
-#include "config.h"
-
 #include "mt/Thread.h"
 #include "platform/EiScreen.h"
 
 #include <glib.h>
 #include <libportal/portal.h>
 
-#if !HAVE_LIBPORTAL_OUTPUT_NONE
-// Added in libportal ad82a74 Jun 2022, not yet released in libportal 0.6
-// should be used as a patch on ≤ 0.6, and non-git
-#define XDP_OUTPUT_NONE (XdpOutputType)0
-#endif
-
 namespace deskflow {
 
-class PortalRemoteDesktop {
+class PortalRemoteDesktop
+{
 public:
   PortalRemoteDesktop(EiScreen *screen, IEventQueue *events);
   ~PortalRemoteDesktop();
@@ -49,7 +42,8 @@ private:
   void reconnect(unsigned int timeout = 1000);
 
   /// g_signal_connect callback wrapper
-  static void cb_session_closed_cb(XdpSession *session, gpointer data) {
+  static void cb_session_closed_cb(XdpSession *session, gpointer data)
+  {
     reinterpret_cast<PortalRemoteDesktop *>(data)->cb_session_closed(session);
   }
 

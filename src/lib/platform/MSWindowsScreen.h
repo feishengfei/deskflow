@@ -39,13 +39,13 @@ class Thread;
 class MSWindowsDropTarget;
 
 //! Implementation of IPlatformScreen for Microsoft Windows
-class MSWindowsScreen : public PlatformScreen {
+class MSWindowsScreen : public PlatformScreen
+{
 public:
   MSWindowsScreen(
-      bool isPrimary, bool noHooks, bool stopOnDeskSwitch, IEventQueue *events,
-      bool enableLangSync = false,
-      deskflow::ClientScrollDirection scrollDirection =
-          deskflow::ClientScrollDirection::SERVER);
+      bool isPrimary, bool noHooks, bool stopOnDeskSwitch, IEventQueue *events, bool enableLangSync = false,
+      deskflow::ClientScrollDirection scrollDirection = deskflow::ClientScrollDirection::SERVER
+  );
   virtual ~MSWindowsScreen();
 
   //! @name manipulators
@@ -73,8 +73,7 @@ public:
   // IScreen overrides
   virtual void *getEventTarget() const;
   virtual bool getClipboard(ClipboardID id, IClipboard *) const;
-  virtual void
-  getShape(SInt32 &x, SInt32 &y, SInt32 &width, SInt32 &height) const;
+  virtual void getShape(SInt32 &x, SInt32 &y, SInt32 &width, SInt32 &height) const;
   virtual void getCursorPos(SInt32 &x, SInt32 &y) const;
 
   /**
@@ -116,11 +115,8 @@ public:
 
   // IKeyState overrides
   virtual void updateKeys();
-  virtual void fakeKeyDown(
-      KeyID id, KeyModifierMask mask, KeyButton button, const String &lang);
-  virtual bool fakeKeyRepeat(
-      KeyID id, KeyModifierMask mask, SInt32 count, KeyButton button,
-      const String &lang);
+  virtual void fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton button, const String &lang);
+  virtual bool fakeKeyRepeat(KeyID id, KeyModifierMask mask, SInt32 count, KeyButton button, const String &lang);
   virtual bool fakeKeyUp(KeyButton button);
   virtual void fakeAllKeysUp();
 
@@ -196,7 +192,7 @@ private: // HACK
   bool onMouseWheel(SInt32 xDelta, SInt32 yDelta);
   bool onScreensaver(bool activated);
   bool onDisplayChange();
-  bool onClipboardChange();
+  void onClipboardChange();
 
   // warp cursor without discarding queued events
   void warpCursorNoFlush(SInt32 x, SInt32 y);
@@ -245,14 +241,14 @@ private: // HACK
   void saveMousePosition(SInt32 x, SInt32 y);
 
   // check if it is a modifier key repeating message
-  bool isModifierRepeat(
-      KeyModifierMask oldState, KeyModifierMask state, WPARAM wParam) const;
+  bool isModifierRepeat(KeyModifierMask oldState, KeyModifierMask state, WPARAM wParam) const;
 
   // send drag info and data back to server
   void sendDragThread(void *);
 
 private:
-  struct HotKeyItem {
+  struct HotKeyItem
+  {
   public:
     HotKeyItem(UINT vk, UINT modifiers);
 
@@ -264,10 +260,10 @@ private:
     UINT m_keycode;
     UINT m_mask;
   };
-  typedef std::map<UInt32, HotKeyItem> HotKeyMap;
-  typedef std::vector<UInt32> HotKeyIDList;
-  typedef std::map<HotKeyItem, UInt32> HotKeyToIDMap;
-  typedef std::vector<KeyButton> PrimaryKeyDownList;
+  using HotKeyMap = std::map<UInt32, HotKeyItem>;
+  using HotKeyIDList = std::vector<UInt32>;
+  using HotKeyToIDMap = std::map<HotKeyItem, UInt32>;
+  using PrimaryKeyDownList = std::vector<KeyButton>;
 
   static HINSTANCE s_windowInstance;
 
@@ -318,7 +314,7 @@ private:
   // clipboard stuff.  our window is used mainly as a clipboard
   // owner and as a link in the clipboard viewer chain.
   HWND m_window;
-  HWND m_nextClipboardWindow;
+  DWORD m_clipboardSequenceNumber;
   bool m_ownClipboard;
 
   // one desk per desktop and a cond var to communicate with it

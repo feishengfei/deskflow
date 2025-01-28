@@ -27,19 +27,22 @@
 
 using namespace deskflow::gui;
 
-IpcReader::IpcReader(QTcpSocket *socket) : m_Socket(socket) {}
-
-void IpcReader::start() const {
-  connect(
-      m_Socket, &QTcpSocket::readyRead, this, &IpcReader::onSocketReadyRead);
+IpcReader::IpcReader(QTcpSocket *socket) : m_Socket(socket)
+{
 }
 
-void IpcReader::stop() const {
-  disconnect(
-      m_Socket, &QTcpSocket::readyRead, this, &IpcReader::onSocketReadyRead);
+void IpcReader::start() const
+{
+  connect(m_Socket, &QTcpSocket::readyRead, this, &IpcReader::onSocketReadyRead);
 }
 
-void IpcReader::onSocketReadyRead() {
+void IpcReader::stop() const
+{
+  disconnect(m_Socket, &QTcpSocket::readyRead, this, &IpcReader::onSocketReadyRead);
+}
+
+void IpcReader::onSocketReadyRead()
+{
   QMutexLocker locker(&m_Mutex);
   logVerbose("ready read");
 
@@ -62,10 +65,10 @@ void IpcReader::onSocketReadyRead() {
       readStream(dataBuf.data(), len);
       QString text = QString::fromUtf8(dataBuf.data(), len);
 
-      emit read(text);
+      Q_EMIT read(text);
     } else if (memcmp(codeBuf, kIpcMsgHelloBack, 4) == 0) {
       logVerbose("reading hello back");
-      emit helloBack();
+      Q_EMIT helloBack();
     } else {
       qCritical("aborting ipc read, message invalid");
       return;
@@ -75,7 +78,8 @@ void IpcReader::onSocketReadyRead() {
   logVerbose("read done");
 }
 
-bool IpcReader::readStream(char *buffer, int length) {
+bool IpcReader::readStream(char *buffer, int length)
+{
   logVerbose("reading stream");
 
   int read = 0;

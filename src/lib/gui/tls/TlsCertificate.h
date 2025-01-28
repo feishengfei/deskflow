@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "gui/core/CoreTool.h"
-
 #include <QObject>
 
-class TlsCertificate : public QObject {
+class TlsCertificate : public QObject
+{
   Q_OBJECT
 
 public:
@@ -36,5 +35,4 @@ private:
 
 private:
   QString m_toolStdout;
-  [[no_unique_address]] CoreTool m_coreTool;
 };

@@ -19,6 +19,8 @@
 
 #include "TlsFingerprint.h"
 
+#include "common/constants.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QProcess>
@@ -26,10 +28,8 @@
 static const char *const kCertificateKeyLength = "rsa:";
 static const char *const kCertificateHashAlgorithm = "-sha256";
 static const char *const kCertificateLifetime = "365";
-static const char *const kCertificateSubjectInfo = "/CN=" DESKFLOW_APP_NAME;
 
 #if defined(Q_OS_WIN)
-static const char *const kWinOpenSslDir = "OpenSSL";
 static const char *const kWinOpenSslBinary = "openssl.exe";
 static const char *const kConfigFile = "openssl.cnf";
 #elif defined(Q_OS_UNIX)
@@ -40,26 +40,31 @@ static const char *const kUnixOpenSslCommand = "openssl";
 
 namespace deskflow::gui {
 
-QString openSslWindowsDir() {
+QString openSslWindowsDir()
+{
 
-  auto appDir = QDir(QCoreApplication::applicationDirPath());
-  auto openSslDir = QDir(appDir.filePath(kWinOpenSslDir));
+  auto openSslDir = QDir(QCoreApplication::applicationDirPath());
+  auto openSslBin = QFile(QStringLiteral("%1/%2").arg(openSslDir.absolutePath(), kWinOpenSslBinary));
 
   // in production, openssl is deployed with the app.
   // in development, we can use the openssl path available at compile-time.
-  if (!openSslDir.exists()) {
+  if (!openSslBin.exists()) {
     openSslDir = QDir(OPENSSL_EXE_DIR);
   }
 
   // if the path still isn't found, something is seriously wrong.
-  if (!openSslDir.exists()) {
-    qFatal() << "openssl dir not found: " << openSslDir;
+  const auto path = openSslDir.absolutePath();
+  if (openSslDir.exists()) {
+    qDebug("openssl dir: %s", qUtf8Printable(path));
+  } else {
+    qFatal("openssl dir not found: %s", qUtf8Printable(path));
   }
 
-  return QDir::cleanPath(openSslDir.absolutePath());
+  return QDir::cleanPath(path);
 }
 
-QString openSslWindowsBinary() {
+QString openSslWindowsBinary()
+{
   auto dir = QDir(openSslWindowsDir());
   auto path = dir.filePath(kWinOpenSslBinary);
 
@@ -84,9 +89,12 @@ using namespace deskflow::gui;
 
 #endif
 
-TlsCertificate::TlsCertificate(QObject *parent) : QObject(parent) {}
+TlsCertificate::TlsCertificate(QObject *parent) : QObject(parent)
+{
+}
 
-bool TlsCertificate::runTool(const QStringList &args) {
+bool TlsCertificate::runTool(const QStringList &args)
+{
 #if defined(Q_OS_WIN)
   const auto program = openSslWindowsBinary();
 #else
@@ -108,13 +116,11 @@ bool TlsCertificate::runTool(const QStringList &args) {
 
   QProcess process;
   process.setEnvironment(environment);
-  for (const auto &envVar : environment) {
+  for (const auto &envVar : std::as_const(environment)) {
     qDebug("set env var: %s", qUtf8Printable(envVar));
   }
 
-  qDebug(
-      "running: %s %s", qUtf8Printable(program),
-      qUtf8Printable(args.join(" ")));
+  qDebug("running: %s %s", qUtf8Printable(program), qUtf8Printable(args.join(" ")));
   process.start(program, args);
   bool success = process.waitForStarted();
 
@@ -127,16 +133,15 @@ bool TlsCertificate::runTool(const QStringList &args) {
   if (int code = process.exitCode(); !success || code != 0) {
     qDebug("openssl failed with code %d: %s", code, qUtf8Printable(toolStderr));
 
-    qCritical(
-        "failed to generate tls certificate:\n\n%s",
-        qUtf8Printable(toolStderr));
+    qCritical("failed to generate tls certificate:\n\n%s", qUtf8Printable(toolStderr));
     return false;
   }
 
   return true;
 }
 
-bool TlsCertificate::generateCertificate(const QString &path, int keyLength) {
+bool TlsCertificate::generateCertificate(const QString &path, int keyLength)
+{
   qDebug("generating tls certificate: %s", qUtf8Printable(path));
 
   QFileInfo info(path);
@@ -162,8 +167,8 @@ bool TlsCertificate::generateCertificate(const QString &path, int keyLength) {
   // subject information
   arguments.append("-subj");
 
-  QString subInfo(kCertificateSubjectInfo);
-  arguments.append(subInfo);
+  QString subInfo("/CN=%1");
+  arguments.append(subInfo.arg(kAppName));
 
   // private key
   arguments.append("-newkey");
@@ -187,7 +192,8 @@ bool TlsCertificate::generateCertificate(const QString &path, int keyLength) {
   }
 }
 
-bool TlsCertificate::generateFingerprint(const QString &certificateFilename) {
+bool TlsCertificate::generateFingerprint(const QString &certificateFilename)
+{
   qDebug("generating tls fingerprint");
 
   QStringList arguments;
@@ -218,7 +224,8 @@ bool TlsCertificate::generateFingerprint(const QString &certificateFilename) {
   }
 }
 
-int TlsCertificate::getCertKeyLength(const QString &path) {
+int TlsCertificate::getCertKeyLength(const QString &path)
+{
 
   QStringList arguments;
   arguments.append("rsa");

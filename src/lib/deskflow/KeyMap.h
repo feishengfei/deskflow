@@ -34,7 +34,8 @@ namespace deskflow {
 /*!
 This class provides a keyboard mapping.
 */
-class KeyMap {
+class KeyMap
+{
 public:
   KeyMap();
   virtual ~KeyMap();
@@ -48,7 +49,8 @@ public:
   key is mapped to a modifier, that modifier is in \c m_generates and
   is not in \c m_sensitive.
   */
-  struct KeyItem {
+  struct KeyItem
+  {
   public:
     KeyID m_id{};                  //!< KeyID
     SInt32 m_group{};              //!< Group for key
@@ -74,12 +76,14 @@ public:
   any modifier keys unless the KeyID is a modifier, in which case
   it has exactly one KeyItem for the modifier itself.
   */
-  typedef std::vector<KeyItem> KeyItemList;
+  using KeyItemList = std::vector<KeyItem>;
 
   //! A keystroke
-  class Keystroke {
+  class Keystroke
+  {
   public:
-    enum EType {
+    enum EType
+    {
       kButton, //!< Synthesize button
       kGroup   //!< Set new group
     };
@@ -88,20 +92,23 @@ public:
     Keystroke(SInt32 group, bool absolute, bool restore);
 
   public:
-    struct Button {
+    struct Button
+    {
     public:
       KeyButton m_button{}; //!< Button to synthesize
       bool m_press{};       //!< \c true iff press
       bool m_repeat{};      //!< \c true iff for an autorepeat
       UInt32 m_client{};    //!< Client data
     };
-    struct Group {
+    struct Group
+    {
     public:
       SInt32 m_group{};  //!< Group/offset to change to/by
       bool m_absolute{}; //!< \c true iff change to, else by
       bool m_restore{};  //!< \c true iff for restoring state
     };
-    union Data {
+    union Data
+    {
     public:
       Button m_button;
       Group m_group;
@@ -112,17 +119,16 @@ public:
   };
 
   //! A sequence of keystrokes
-  typedef std::vector<Keystroke> Keystrokes;
+  using Keystrokes = std::vector<Keystroke>;
 
   //! A mapping of a modifier to keys for that modifier
-  typedef std::multimap<KeyModifierMask, KeyItem> ModifierToKeys;
+  using ModifierToKeys = std::multimap<KeyModifierMask, KeyItem>;
 
   //! A set of buttons
-  typedef std::map<KeyButton, const KeyItem *> ButtonToKeyMap;
+  using ButtonToKeyMap = std::map<KeyButton, const KeyItem *>;
 
   //! Callback type for \c foreachKey
-  typedef void (*ForeachKeyCallback)(
-      KeyID, SInt32 group, KeyItem &, void *userData);
+  typedef void (*ForeachKeyCallback)(KeyID, SInt32 group, KeyItem &, void *userData);
 
   //! @name manipulators
   //@{
@@ -148,9 +154,9 @@ public:
   can generate \p targetID using \p sourceID).
   */
   void addKeyAliasEntry(
-      KeyID targetID, SInt32 group, KeyModifierMask targetRequired,
-      KeyModifierMask targetSensitive, KeyID sourceID,
-      KeyModifierMask sourceRequired, KeyModifierMask sourceSensitive);
+      KeyID targetID, SInt32 group, KeyModifierMask targetRequired, KeyModifierMask targetSensitive, KeyID sourceID,
+      KeyModifierMask sourceRequired, KeyModifierMask sourceSensitive
+  );
 
   //! Add a key sequence entry
   /*!
@@ -162,8 +168,7 @@ public:
   least one key in \p keys is not in the map then nothing is added
   and this returns \c false, otherwise it returns \c true.
   */
-  bool addKeyCombinationEntry(
-      KeyID id, SInt32 group, const KeyID *keys, UInt32 numKeys);
+  bool addKeyCombinationEntry(KeyID id, SInt32 group, const KeyID *keys, UInt32 numKeys);
 
   //! Enable composition across groups
   /*!
@@ -219,9 +224,9 @@ public:
   pressed/repeated, or NULL if the key cannot be mapped.
   */
   virtual const KeyItem *mapKey(
-      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, KeyModifierMask desiredMask,
-      bool isAutoRepeat, const String &lang) const;
+      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      KeyModifierMask desiredMask, bool isAutoRepeat, const String &lang
+  ) const;
 
   void setLanguageData(std::vector<String> layouts);
 
@@ -246,9 +251,8 @@ public:
   it requires the modifiers to be in the state indicated by \p required
   for every modifier indicated by \p sensitive.
   */
-  const KeyItemList *findCompatibleKey(
-      KeyID id, SInt32 group, KeyModifierMask required,
-      KeyModifierMask sensitive) const;
+  const KeyItemList *
+  findCompatibleKey(KeyID id, SInt32 group, KeyModifierMask required, KeyModifierMask sensitive) const;
 
   //! Test if modifier is half-duplex
   /*!
@@ -279,8 +283,7 @@ public:
   /*!
   Put all the keys in \p modifiers into \p keys.
   */
-  static void
-  collectButtons(const ModifierToKeys &modifiers, ButtonToKeyMap &keys);
+  static void collectButtons(const ModifierToKeys &modifiers, ButtonToKeyMap &keys);
 
   //! Set modifier key state
   /*!
@@ -330,22 +333,17 @@ public:
 #ifdef TEST_ENV
 private:
   FRIEND_TEST(KeyMapTests, findBestKey_requiredDown_matchExactFirstItem);
-  FRIEND_TEST(
-      KeyMapTests,
-      findBestKey_requiredAndExtraSensitiveDown_matchExactFirstItem);
-  FRIEND_TEST(
-      KeyMapTests,
-      findBestKey_requiredAndExtraSensitiveDown_matchExactSecondItem);
+  FRIEND_TEST(KeyMapTests, findBestKey_requiredAndExtraSensitiveDown_matchExactFirstItem);
+  FRIEND_TEST(KeyMapTests, findBestKey_requiredAndExtraSensitiveDown_matchExactSecondItem);
   FRIEND_TEST(KeyMapTests, findBestKey_extraSensitiveDown_matchExactSecondItem);
-  FRIEND_TEST(
-      KeyMapTests, findBestKey_noRequiredDown_matchOneRequiredChangeItem);
-  FRIEND_TEST(
-      KeyMapTests, findBestKey_onlyOneRequiredDown_matchTwoRequiredChangesItem);
+  FRIEND_TEST(KeyMapTests, findBestKey_noRequiredDown_matchOneRequiredChangeItem);
+  FRIEND_TEST(KeyMapTests, findBestKey_onlyOneRequiredDown_matchTwoRequiredChangesItem);
   FRIEND_TEST(KeyMapTests, findBestKey_noRequiredDown_cannotMatch);
 #endif
 private:
   //! Ways to synthesize a key
-  enum EKeystroke {
+  enum EKeystroke
+  {
     kKeystrokePress,   //!< Synthesize a press
     kKeystrokeRelease, //!< Synthesize a release
     kKeystrokeRepeat,  //!< Synthesize an autorepeat
@@ -355,7 +353,7 @@ private:
   };
 
   // A list of ways to synthesize a KeyID
-  typedef std::vector<KeyItemList> KeyEntryList;
+  using KeyEntryList = std::vector<KeyItemList>;
 
   // computes the number of groups
   SInt32 findNumGroups() const;
@@ -370,54 +368,52 @@ private:
   // to what character they would synthesize.  we disallow multikey
   // entries since they don't make sense as hotkeys.
   const KeyItem *mapCommandKey(
-      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, KeyModifierMask desiredMask,
-      bool isAutoRepeat, const String &lang) const;
+      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      KeyModifierMask desiredMask, bool isAutoRepeat, const String &lang
+  ) const;
 
   // maps a character key.  a character key is trying to synthesize a
   // particular KeyID and isn't entirely concerned with the modifiers
   // used to do it.
   const KeyItem *mapCharacterKey(
-      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, KeyModifierMask desiredMask,
-      bool isAutoRepeat, const String &lang) const;
+      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      KeyModifierMask desiredMask, bool isAutoRepeat, const String &lang
+  ) const;
 
   // maps a modifier key
   const KeyItem *mapModifierKey(
-      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, KeyModifierMask desiredMask,
-      bool isAutoRepeat, const String &lang) const;
+      Keystrokes &keys, KeyID id, SInt32 group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      KeyModifierMask desiredMask, bool isAutoRepeat, const String &lang
+  ) const;
 
   // returns the index into \p entryList of the KeyItemList requiring
   // the fewest modifier changes between \p currentState and
   // \p desiredState.
-  SInt32 findBestKey(
-      const KeyEntryList &entryList, KeyModifierMask desiredState) const;
+  SInt32 findBestKey(const KeyEntryList &entryList, KeyModifierMask desiredState) const;
 
   // gets the \c KeyItem used to synthesize the modifier who's bit is
   // given by \p modifierBit in group \p group and does not synthesize
   // the key \p button.
-  const KeyItem *
-  keyForModifier(KeyButton button, SInt32 group, SInt32 modifierBit) const;
+  const KeyItem *keyForModifier(KeyButton button, SInt32 group, SInt32 modifierBit) const;
 
   // fills \p keystrokes with the keys to synthesize the key in
   // \p keyItem taking the modifiers into account.  returns \c true
   // iff successful and sets \p currentState to the
   // resulting modifier state.
   bool keysForKeyItem(
-      const KeyItem &keyItem, SInt32 &group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, KeyModifierMask desiredState,
-      KeyModifierMask overrideModifiers, bool isAutoRepeat,
-      Keystrokes &keystrokes, const String &lang) const;
+      const KeyItem &keyItem, SInt32 &group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      KeyModifierMask desiredState, KeyModifierMask overrideModifiers, bool isAutoRepeat, Keystrokes &keystrokes,
+      const String &lang
+  ) const;
 
   // fills \p keystrokes with the keys to synthesize the modifiers
   // in \p desiredModifiers from the active modifiers listed in
   // \p activeModifiers not including the key in \p keyItem.
   // returns \c true iff successful.
   bool keysToRestoreModifiers(
-      const KeyItem &keyItem, SInt32 group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, const ModifierToKeys &desiredModifiers,
-      Keystrokes &keystrokes) const;
+      const KeyItem &keyItem, SInt32 group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      const ModifierToKeys &desiredModifiers, Keystrokes &keystrokes
+  ) const;
 
   // fills \p keystrokes and \p undo with the keys to change the
   // current modifier state in \p currentState to match the state in
@@ -425,16 +421,17 @@ private:
   // returns \c true iff successful and sets \p currentState to the
   // resulting modifier state.
   bool keysForModifierState(
-      KeyButton button, SInt32 group, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, KeyModifierMask requiredState,
-      KeyModifierMask sensitiveMask, KeyModifierMask notRequiredMask,
-      Keystrokes &keystrokes) const;
+      KeyButton button, SInt32 group, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      KeyModifierMask requiredState, KeyModifierMask sensitiveMask, KeyModifierMask notRequiredMask,
+      Keystrokes &keystrokes
+  ) const;
 
   // Adds keystrokes to synthesize key \p keyItem in mode \p type to
   // \p keystrokes and to undo the synthesis to \p undo.
   void addKeystrokes(
-      EKeystroke type, const KeyItem &keyItem, ModifierToKeys &activeModifiers,
-      KeyModifierMask &currentState, Keystrokes &keystrokes) const;
+      EKeystroke type, const KeyItem &keyItem, ModifierToKeys &activeModifiers, KeyModifierMask &currentState,
+      Keystrokes &keystrokes
+  ) const;
 
   // Returns the number of modifiers indicated in \p state.
   static SInt32 getNumModifiers(KeyModifierMask state);
@@ -443,15 +440,13 @@ private:
   static void initKeyNameMaps();
 
   // Ways to synthesize a KeyID over multiple keyboard groups
-  typedef std::vector<KeyEntryList> KeyGroupTable;
+  using KeyGroupTable = std::vector<KeyEntryList>;
 
-  void addGroupToKeystroke(
-      Keystrokes &keys, SInt32 &group, const String &lang) const;
+  void addGroupToKeystroke(Keystrokes &keys, SInt32 &group, const String &lang) const;
 
   SInt32 getLanguageGroupID(SInt32 group, const String &lang) const;
-  const KeyItemList *getKeyItemList(
-      const KeyGroupTable &keyGroupTable, SInt32 group,
-      KeyModifierMask desiredMask) const;
+  const KeyItemList *
+  getKeyItemList(const KeyGroupTable &keyGroupTable, SInt32 group, KeyModifierMask desiredMask) const;
 
   // not implemented
   KeyMap(const KeyMap &);
@@ -459,26 +454,25 @@ private:
 
 private:
   // Table of KeyID to ways to synthesize that KeyID
-  typedef std::map<KeyID, KeyGroupTable> KeyIDMap;
+  using KeyIDMap = std::map<KeyID, KeyGroupTable>;
 
   // List of KeyItems that generate a particular modifier
-  typedef std::vector<const KeyItem *> ModifierKeyItemList;
+  using ModifierKeyItemList = std::vector<const KeyItem *>;
 
   // Map a modifier to the KeyItems that synthesize that modifier
-  typedef std::vector<ModifierKeyItemList> ModifierToKeyTable;
+  using ModifierToKeyTable = std::vector<ModifierKeyItemList>;
 
   // A set of keys
-  typedef std::set<KeyID> KeySet;
+  using KeySet = std::set<KeyID>;
 
   // A set of buttons
-  typedef std::set<KeyButton> KeyButtonSet;
+  using KeyButtonSet = std::set<KeyButton>;
 
   // Key maps for parsing/formatting
-  typedef std::map<String, KeyID, deskflow::string::CaselessCmp> NameToKeyMap;
-  typedef std::map<String, KeyModifierMask, deskflow::string::CaselessCmp>
-      NameToModifierMap;
-  typedef std::map<KeyID, String> KeyToNameMap;
-  typedef std::map<KeyModifierMask, String> ModifierToNameMap;
+  using NameToKeyMap = std::map<String, KeyID, deskflow::string::CaselessCmp>;
+  using NameToModifierMap = std::map<String, KeyModifierMask, deskflow::string::CaselessCmp>;
+  using KeyToNameMap = std::map<KeyID, String>;
+  using ModifierToNameMap = std::map<KeyModifierMask, String>;
 
   // KeyID info
   KeyIDMap m_keyIDMap;

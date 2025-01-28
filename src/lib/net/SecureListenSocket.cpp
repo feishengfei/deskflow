@@ -19,29 +19,33 @@
 
 #include "SecureSocket.h"
 #include "arch/XArch.h"
+#include "common/constants.h"
 #include "deskflow/ArgParser.h"
 #include "deskflow/ArgsBase.h"
 #include "net/NetworkAddress.h"
 #include "net/SocketMultiplexer.h"
 #include "net/TSocketMultiplexerMethodJob.h"
 
-static const char s_certificateDir[] = {"SSL"};
-static const char s_certificateFilename[] = {DESKFLOW_APP_NAME ".pem"};
+// TODO: Reduce duplication of these strings between here and SecureSocket.cpp
+static const char s_certificateDir[] = {"tls"};
+static const char s_certificateFileExt[] = {"pem"};
 
 //
 // SecureListenSocket
 //
 
 SecureListenSocket::SecureListenSocket(
-    IEventQueue *events, SocketMultiplexer *socketMultiplexer,
-    IArchNetwork::EAddressFamily family)
-    : TCPListenSocket(events, socketMultiplexer, family) {}
+    IEventQueue *events, SocketMultiplexer *socketMultiplexer, IArchNetwork::EAddressFamily family
+)
+    : TCPListenSocket(events, socketMultiplexer, family)
+{
+}
 
-IDataSocket *SecureListenSocket::accept() {
+IDataSocket *SecureListenSocket::accept()
+{
   SecureSocket *socket = NULL;
   try {
-    socket = new SecureSocket(
-        m_events, m_socketMultiplexer, ARCH->acceptSocket(m_socket, NULL));
+    socket = new SecureSocket(m_events, m_socketMultiplexer, ARCH->acceptSocket(m_socket, NULL));
     socket->initSsl(true);
 
     if (socket != NULL) {
@@ -50,8 +54,8 @@ IDataSocket *SecureListenSocket::accept() {
 
     // default location of the TLS cert file in users dir
     String certificateFilename = deskflow::string::sprintf(
-        "%s/%s/%s", ARCH->getProfileDirectory().c_str(), s_certificateDir,
-        s_certificateFilename);
+        "%s/%s/%s.%s", ARCH->getProfileDirectory().c_str(), s_certificateDir, kAppId, s_certificateFileExt
+    );
 
     // if the tls cert option is set use that for the certificate file
     if (!ArgParser::argsBase().m_tlsCertFile.empty()) {

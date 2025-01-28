@@ -35,11 +35,18 @@ Thrown when the client fails to follow the protocol.
 */
 XBASE_SUBCLASS_WHAT(XBadClient, XDeskflow);
 
+//! Server protocol error
+/*!
+Thrown when the server protocol is unrecognized.
+*/
+XBASE_SUBCLASS_WHAT(XInvalidProtocol, XDeskflow);
+
 //! Incompatible client exception
 /*!
 Thrown when a client attempting to connect has an incompatible version.
 */
-class XIncompatibleClient : public XDeskflow {
+class XIncompatibleClient : public XDeskflow
+{
 public:
   XIncompatibleClient(int major, int minor);
 
@@ -66,10 +73,13 @@ private:
 Thrown when a client attempting to connect is using the same name as
 a client that is already connected.
 */
-class XDuplicateClient : public XDeskflow {
+class XDuplicateClient : public XDeskflow
+{
 public:
   XDuplicateClient(const String &name);
-  virtual ~XDuplicateClient() _NOEXCEPT {}
+  virtual ~XDuplicateClient() _NOEXCEPT
+  {
+  }
 
   //! @name accessors
   //@{
@@ -91,10 +101,13 @@ private:
 Thrown when a client attempting to connect is using a name that is
 unknown to the server.
 */
-class XUnknownClient : public XDeskflow {
+class XUnknownClient : public XDeskflow
+{
 public:
   XUnknownClient(const String &name);
-  virtual ~XUnknownClient() _NOEXCEPT {}
+  virtual ~XUnknownClient() _NOEXCEPT
+  {
+  }
 
   //! @name accessors
   //@{
@@ -117,10 +130,13 @@ Thrown when we want to abort, with the opportunity to clean up. This is a
 little bit of a hack, but it's a better way of exiting, than just calling
 exit(int).
 */
-class XExitApp : public XDeskflow {
+class XExitApp : public XDeskflow
+{
 public:
   XExitApp(int code);
-  virtual ~XExitApp() _NOEXCEPT {}
+  virtual ~XExitApp() _NOEXCEPT
+  {
+  }
 
   //! Get the exit code
   int getCode() const throw();

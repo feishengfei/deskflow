@@ -26,7 +26,8 @@
 /*!
 This class maintains a FIFO (first-in, last-out) buffer of bytes.
 */
-class StreamBuffer {
+class StreamBuffer
+{
 public:
   StreamBuffer();
   ~StreamBuffer();
@@ -70,8 +71,8 @@ public:
 private:
   static const UInt32 kChunkSize;
 
-  typedef std::vector<UInt8> Chunk;
-  typedef std::list<Chunk> ChunkList;
+  using Chunk = std::vector<UInt8>;
+  using ChunkList = std::list<Chunk>;
 
   ChunkList m_chunks;
   UInt32 m_size;

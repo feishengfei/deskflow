@@ -14,16 +14,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef SERVER_CLIENTPROXY1_8_H
-#define SERVER_CLIENTPROXY1_8_H
+#pragma once
 
 #include "server/ClientProxy1_7.h"
 
-class ClientProxy1_8 : public ClientProxy1_7 {
+class ClientProxy1_8 : public ClientProxy1_7
+{
 public:
-  ClientProxy1_8(
-      const String &name, deskflow::IStream *adoptedStream, Server *server,
-      IEventQueue *events);
+  ClientProxy1_8(const String &name, deskflow::IStream *adoptedStream, Server *server, IEventQueue *events);
   ~ClientProxy1_8() override = default;
 
   void keyDown(KeyID, KeyModifierMask, KeyButton, const String &) override;
@@ -31,5 +29,3 @@ public:
 private:
   void synchronizeLanguages() const;
 };
-
-#endif // SERVER_CLIENTPROXY1_8_H

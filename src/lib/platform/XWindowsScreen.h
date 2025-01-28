@@ -37,13 +37,13 @@ class XWindowsKeyState;
 class XWindowsScreenSaver;
 
 //! Implementation of IPlatformScreen for X11
-class XWindowsScreen : public PlatformScreen {
+class XWindowsScreen : public PlatformScreen
+{
 public:
   XWindowsScreen(
-      const char *displayName, bool isPrimary, bool disableXInitThreads,
-      int mouseScrollDelta, IEventQueue *events,
-      deskflow::ClientScrollDirection m_clientScrollDirection =
-          deskflow::ClientScrollDirection::SERVER);
+      const char *displayName, bool isPrimary, bool disableXInitThreads, int mouseScrollDelta, IEventQueue *events,
+      deskflow::ClientScrollDirection m_clientScrollDirection = deskflow::ClientScrollDirection::SERVER
+  );
   virtual ~XWindowsScreen() override;
 
   //! @name manipulators
@@ -54,8 +54,7 @@ public:
   // IScreen overrides
   void *getEventTarget() const override;
   bool getClipboard(ClipboardID id, IClipboard *) const override;
-  void
-  getShape(SInt32 &x, SInt32 &y, SInt32 &width, SInt32 &height) const override;
+  void getShape(SInt32 &x, SInt32 &y, SInt32 &width, SInt32 &height) const override;
   void getCursorPos(SInt32 &x, SInt32 &y) const override;
 
   // IPrimaryScreen overrides
@@ -121,7 +120,8 @@ private:
   static int ioErrorHandler(Display *);
 
 private:
-  class KeyEventFilter {
+  class KeyEventFilter
+  {
   public:
     int m_event;
     Window m_window;
@@ -161,7 +161,8 @@ private:
   static Bool findKeyEvent(Display *, XEvent *xevent, XPointer arg);
 
 private:
-  struct HotKeyItem {
+  struct HotKeyItem
+  {
   public:
     HotKeyItem(int, unsigned int);
 
@@ -171,11 +172,11 @@ private:
     int m_keycode;
     unsigned int m_mask;
   };
-  typedef std::set<bool> FilteredKeycodes;
-  typedef std::vector<std::pair<int, unsigned int>> HotKeyList;
-  typedef std::map<UInt32, HotKeyList> HotKeyMap;
-  typedef std::vector<UInt32> HotKeyIDList;
-  typedef std::map<HotKeyItem, UInt32> HotKeyToIDMap;
+  using FilteredKeycodes = std::set<bool>;
+  using HotKeyList = std::vector<std::pair<int, unsigned int>>;
+  using HotKeyMap = std::map<UInt32, HotKeyList>;
+  using HotKeyIDList = std::vector<UInt32>;
+  using HotKeyToIDMap = std::map<HotKeyItem, UInt32>;
 
   // true if screen is being used as a primary screen, false otherwise
   bool m_isPrimary;

@@ -29,7 +29,8 @@
 class IEventQueue;
 
 //! Implementation of IArchTaskBarReceiver for the deskflow server
-class ServerTaskBarReceiver : public IArchTaskBarReceiver {
+class ServerTaskBarReceiver : public IArchTaskBarReceiver
+{
 public:
   ServerTaskBarReceiver(IEventQueue *events);
   virtual ~ServerTaskBarReceiver();
@@ -43,7 +44,8 @@ public:
   */
   void updateStatus(Server *, const String &errorMsg);
 
-  void updateStatus(INode *n, const String &errorMsg) {
+  void updateStatus(INode *n, const String &errorMsg)
+  {
     updateStatus((Server *)n, errorMsg);
   }
 
@@ -55,12 +57,13 @@ public:
   virtual void primaryAction() = 0;
   virtual void lock() const;
   virtual void unlock() const;
-  virtual const Icon getIcon() const = 0;
+  virtual Icon getIcon() const = 0;
   virtual std::string getToolTip() const;
 
 protected:
-  typedef std::vector<String> Clients;
-  enum EState {
+  using Clients = std::vector<String>;
+  enum EState
+  {
     kNotRunning,
     kNotWorking,
     kNotConnected,
@@ -97,5 +100,4 @@ private:
   IEventQueue *m_events;
 };
 
-IArchTaskBarReceiver *createTaskBarReceiver(
-    const BufferedLogOutputter *logBuffer, IEventQueue *events);
+IArchTaskBarReceiver *createTaskBarReceiver(const BufferedLogOutputter *logBuffer, IEventQueue *events);
