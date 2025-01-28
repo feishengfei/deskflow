@@ -25,22 +25,22 @@
 /*!
 Type to hold an option identifier.
 */
-typedef UInt32 OptionID;
+using OptionID = UInt32;
 
 //! Option Value
 /*!
 Type to hold an option value.
 */
-typedef SInt32 OptionValue;
+using OptionValue = SInt32;
 
 // for now, options are just pairs of integers
-typedef std::vector<UInt32> OptionsList;
+using OptionsList = std::vector<UInt32>;
 
 // macro for packing 4 character strings into 4 byte integers
-#define OPTION_CODE(_s)                                                        \
-  (static_cast<UInt32>(static_cast<unsigned char>(_s[0]) << 24) |              \
-   static_cast<UInt32>(static_cast<unsigned char>(_s[1]) << 16) |              \
-   static_cast<UInt32>(static_cast<unsigned char>(_s[2]) << 8) |               \
+#define OPTION_CODE(_s)                                                                                                \
+  (static_cast<UInt32>(static_cast<unsigned char>(_s[0]) << 24) |                                                      \
+   static_cast<UInt32>(static_cast<unsigned char>(_s[1]) << 16) |                                                      \
+   static_cast<UInt32>(static_cast<unsigned char>(_s[2]) << 8) |                                                       \
    static_cast<UInt32>(static_cast<unsigned char>(_s[3])))
 
 //! @name Option identifiers
@@ -55,6 +55,7 @@ static const OptionID kOptionModifierMapForAltGr = OPTION_CODE("MMFG");
 static const OptionID kOptionModifierMapForMeta = OPTION_CODE("MMFM");
 static const OptionID kOptionModifierMapForSuper = OPTION_CODE("MMFR");
 static const OptionID kOptionHeartbeat = OPTION_CODE("HART");
+static const OptionID kOptionProtocol = OPTION_CODE("PROT");
 static const OptionID kOptionScreenSwitchCorners = OPTION_CODE("SSCM");
 static const OptionID kOptionScreenSwitchCornerSize = OPTION_CODE("SSCS");
 static const OptionID kOptionScreenSwitchDelay = OPTION_CODE("SSWT");
@@ -73,7 +74,8 @@ static const OptionID kOptionClipboardSharingSize = OPTION_CODE("CLSZ");
 
 //! @name Screen switch corner enumeration
 //@{
-enum EScreenSwitchCorners {
+enum EScreenSwitchCorners
+{
   kNoCorner,
   kTopLeft,
   kTopRight,
@@ -86,14 +88,23 @@ enum EScreenSwitchCorners {
 
 //! @name Screen switch corner masks
 //@{
-enum EScreenSwitchCornerMasks {
+enum EScreenSwitchCornerMasks
+{
   kNoCornerMask = 0,
   kTopLeftMask = 1 << (kTopLeft - kFirstCorner),
   kTopRightMask = 1 << (kTopRight - kFirstCorner),
   kBottomLeftMask = 1 << (kBottomLeft - kFirstCorner),
   kBottomRightMask = 1 << (kBottomRight - kFirstCorner),
-  kAllCornersMask =
-      kTopLeftMask | kTopRightMask | kBottomLeftMask | kBottomRightMask
+  kAllCornersMask = kTopLeftMask | kTopRightMask | kBottomLeftMask | kBottomRightMask
+};
+//@}
+
+//! @name Network protocol
+//@{
+enum class ENetworkProtocol
+{
+  kSynergy,
+  kBarrier
 };
 //@}
 

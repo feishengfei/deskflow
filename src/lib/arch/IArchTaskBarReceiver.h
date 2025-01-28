@@ -30,10 +30,11 @@ This interface defines the task bar icon event handlers required
 by deskflow.  Each architecture must implement this interface
 though each operation can be a no-op.
 */
-class IArchTaskBarReceiver : public IInterface {
+class IArchTaskBarReceiver : public IInterface
+{
 public:
   // Icon data is architecture dependent
-  typedef void *Icon;
+  using Icon = void *;
 
   //! @name manipulators
   //@{
@@ -80,7 +81,7 @@ public:
   to set the icon is left to subclasses.  Getting and setting
   the icon must be thread safe.
   */
-  virtual const Icon getIcon() const = 0;
+  virtual Icon getIcon() const = 0;
 
   //! Get tooltip
   /*!
@@ -92,7 +93,9 @@ public:
 
   virtual void updateStatus(INode *, const String &errorMsg) = 0;
 
-  virtual void cleanup() {}
+  virtual void cleanup()
+  {
+  }
 
   //@}
 };

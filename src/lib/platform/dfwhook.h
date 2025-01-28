@@ -18,14 +18,6 @@
 
 #pragma once
 
-// hack: vs2005 doesn't declare _WIN32_WINNT, so we need to hard code it.
-// however, some say that this should be hard coded since it defines the
-// target system, but since this is suposed to compile on pre-XP, maybe
-// we should just leave it like this.
-#if _MSC_VER == 1400
-#define _WIN32_WINNT 0x0400
-#endif
-
 #include "base/EventTypes.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -53,9 +45,20 @@
 #define DESKFLOW_HOOK_FAKE_INPUT_VIRTUAL_KEY VK_CANCEL
 #define DESKFLOW_HOOK_FAKE_INPUT_SCANCODE 0
 
-extern "C" {
+extern "C"
+{
 
-enum EHookResult { kHOOK_FAILED, kHOOK_OKAY, kHOOK_OKAY_LL };
+  enum EHookResult
+  {
+    kHOOK_FAILED,
+    kHOOK_OKAY,
+    kHOOK_OKAY_LL
+  };
 
-enum EHookMode { kHOOK_DISABLE, kHOOK_WATCH_JUMP_ZONE, kHOOK_RELAY_EVENTS };
+  enum EHookMode
+  {
+    kHOOK_DISABLE,
+    kHOOK_WATCH_JUMP_ZONE,
+    kHOOK_RELAY_EVENTS
+  };
 }

@@ -26,7 +26,8 @@
 /*!
 This interface defines the methods common to all clipboards.
 */
-class IClipboard : public IInterface {
+class IClipboard : public IInterface
+{
 public:
   //! Timestamp type
   /*!
@@ -34,7 +35,7 @@ public:
   arbitrary starting time.  Timestamps will wrap around to 0
   after about 49 3/4 days.
   */
-  typedef UInt32 Time;
+  using Time = UInt32;
 
   //! Clipboard formats
   /*!
@@ -55,7 +56,8 @@ public:
   HTML fragment (but not necessarily a complete HTML document).
   Newlines are LF.
   */
-  enum EFormat {
+  enum EFormat
+  {
     kText,      //!< Text format, UTF-8, newline is LF
     kHTML,      //!< HTML format, HTML fragment, UTF-8, newline is LF
     kBitmap,    //!< Bitmap format, BMP 24/32bpp, BI_RGB

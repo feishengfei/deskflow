@@ -20,6 +20,8 @@
 
 #include "base/EventTypes.h"
 
+#include <cstdint>
+
 // protocol version number
 // 1.0:  initial protocol
 // 1.1:  adds KeyCode to key press, release, and repeat
@@ -53,8 +55,15 @@ static const double kKeepAlivesUntilDeath = 3.0;
 static const double kHeartRate = -1.0;
 static const double kHeartBeatsUntilDeath = 3.0;
 
+// Messages of very large size indicate a likely protocol error. We don't parse such messages and
+// drop connection instead. Note that e.g. the clipboard messages are already limited to 32kB.
+static constexpr std::uint32_t PROTOCOL_MAX_MESSAGE_LENGTH = 4 * 1024 * 1024;
+static constexpr std::uint32_t PROTOCOL_MAX_LIST_LENGTH = 1024 * 1024;
+static constexpr std::uint32_t PROTOCOL_MAX_STRING_LENGTH = 1024 * 1024;
+
 // direction constants
-enum EDirection {
+enum EDirection
+{
   kNoDirection,
   kLeft,
   kRight,
@@ -64,7 +73,8 @@ enum EDirection {
   kLastDirection = kBottom,
   kNumDirections = kLastDirection - kFirstDirection + 1
 };
-enum EDirectionMask {
+enum EDirectionMask
+{
   kNoDirMask = 0,
   kLeftMask = 1 << kLeft,
   kRightMask = 1 << kRight,
@@ -73,10 +83,21 @@ enum EDirectionMask {
 };
 
 // Data transfer constants
-enum EDataTransfer { kDataStart = 1, kDataChunk = 2, kDataEnd = 3 };
+enum EDataTransfer
+{
+  kDataStart = 1,
+  kDataChunk = 2,
+  kDataEnd = 3
+};
 
 // Data received constants
-enum EDataReceived { kStart, kNotFinish, kFinish, kError };
+enum EDataReceived
+{
+  kStart,
+  kNotFinish,
+  kFinish,
+  kError
+};
 
 //
 // message codes (trailing NUL is not part of code).  in comments, $n
@@ -93,17 +114,35 @@ enum EDataReceived { kStart, kNotFinish, kFinish, kError };
 // greeting handshake messages
 //
 
+// used to say hello back to the server as Synergy
+extern const char *const kSynergyProtocolName;
+
+// used to say hello back to the server as Barrier
+extern const char *const kBarrierProtocolName;
+
 // say hello to client;  primary -> secondary
 // $1 = protocol major version number supported by server.  $2 =
 // protocol minor version number supported by server. $3 = server
 // keyboard layout list.
 extern const char *const kMsgHello;
 
+// args part of kMsgHello.
+// used as part of a dynamic hello message.
+// this can be superseded by kMsgHello once `ProtocolUtil::writef`
+// supports fixed length strings (e.g. %7s).
+extern const char *const kMsgHelloArgs;
+
 // respond to hello from server;  secondary -> primary
 // $1 = protocol major version number supported by client.  $2 =
 // protocol minor version number supported by client.  $3 = client
 // name.
 extern const char *const kMsgHelloBack;
+
+// args part of kMsgHelloBack.
+// used as part of a dynamic hello message.
+// this can be superseded by kMsgHelloBack once `ProtocolUtil::writef`
+// supports fixed length strings (e.g. %7s).
+extern const char *const kMsgHelloBackArgs;
 
 //
 // command codes
@@ -317,7 +356,8 @@ extern const char *const kMsgEBad;
 /*!
 This class contains information about a screen.
 */
-class ClientInfo {
+class ClientInfo
+{
 public:
   //! Screen position
   /*!

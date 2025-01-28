@@ -25,18 +25,21 @@
 
 #define ARCH_MULTITHREAD ArchMultithreadPosix
 
-class ArchCondImpl {
+class ArchCondImpl
+{
 public:
   pthread_cond_t m_cond;
 };
 
-class ArchMutexImpl {
+class ArchMutexImpl
+{
 public:
   pthread_mutex_t m_mutex;
 };
 
 //! Posix implementation of IArchMultithread
-class ArchMultithreadPosix : public IArchMultithread {
+class ArchMultithreadPosix : public IArchMultithread
+{
 public:
   ArchMultithreadPosix();
   ArchMultithreadPosix(ArchMultithreadPosix const &) = delete;
@@ -103,7 +106,7 @@ private:
   static void *threadSignalHandler(void *vrep);
 
 private:
-  typedef std::list<ArchThread> ThreadList;
+  using ThreadList = std::list<ArchThread>;
 
   static ArchMultithreadPosix *s_instance;
 

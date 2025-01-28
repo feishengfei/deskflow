@@ -21,6 +21,7 @@
 #include "ElevateMode.h"
 #include "IAppConfig.h"
 #include "IConfigScopes.h"
+#include "common/constants.h"
 #include "gui/paths.h"
 
 #include <QDir>
@@ -35,14 +36,8 @@
 namespace deskflow::gui {
 
 const ElevateMode kDefaultElevateMode = ElevateMode::kAutomatic;
-const QString kDefaultLogFile = QString("%1.log").arg(DESKFLOW_APP_ID);
+const QString kDefaultLogFile = QStringLiteral("%1.log").arg(kAppId);
 const int kDefaultTlsKeyLength = 2048;
-
-#ifdef DESKFLOW_SHOW_DEV_THANKS
-const bool kDefaultShowDevThanks = true;
-#else
-const bool kDefaultShowDevThanks = false;
-#endif
 
 #if defined(Q_OS_WIN)
 const ProcessMode kDefaultProcessMode = ProcessMode::kService;
@@ -60,14 +55,16 @@ const ProcessMode kDefaultProcessMode = ProcessMode::kDesktop;
  * instance is widely accessible, but that has previously led to this class
  * becoming a god object.
  */
-class AppConfig : public QObject, public deskflow::gui::IAppConfig {
+class AppConfig : public QObject, public deskflow::gui::IAppConfig
+{
   using ProcessMode = deskflow::gui::ProcessMode;
   using IConfigScopes = deskflow::gui::IConfigScopes;
 
   Q_OBJECT
 
 private:
-  enum class Setting {
+  enum class Setting
+  {
     kScreenName = 0,
     kPort = 1,
     kInterface = 2,
@@ -109,23 +106,27 @@ private:
     kCloseToTray = 38,
     kMainWindowSize = 39,
     kMainWindowPosition = 40,
-    kShowDevThanks = 41,
+    // 41 = show dev thanks, obsolete
     kShowCloseReminder = 42,
     kEnableUpdateCheck = 43,
+    kLogExpanded = 44,
   };
 
 public:
-  struct Deps {
+  struct Deps
+  {
     virtual ~Deps() = default;
-    virtual QString defaultTlsCertPath() const {
+    virtual QString defaultTlsCertPath() const
+    {
       return deskflow::gui::paths::defaultTlsCertPath();
     }
-    virtual QString hostname() const { return QHostInfo::localHostName(); }
+    virtual QString hostname() const
+    {
+      return QHostInfo::localHostName();
+    }
   };
 
-  explicit AppConfig(
-      IConfigScopes &scopes,
-      std::shared_ptr<Deps> deps = std::make_shared<Deps>());
+  explicit AppConfig(IConfigScopes &scopes, std::shared_ptr<Deps> deps = std::make_shared<Deps>());
 
   void determineScope();
 
@@ -181,9 +182,9 @@ public:
   QString lastVersion() const;
   std::optional<QSize> mainWindowSize() const;
   std::optional<QPoint> mainWindowPosition() const;
-  bool showDevThanks() const;
   bool showCloseReminder() const;
   std::optional<bool> enableUpdateCheck() const;
+  bool logExpanded() const;
 
   //
   // Setters (overrides)
@@ -222,9 +223,9 @@ public:
   void setLastVersion(const QString &version);
   void setMainWindowSize(const QSize &size);
   void setMainWindowPosition(const QPoint &position);
-  void setShowDevThanks(bool show);
   void setShowCloseReminder(bool show);
   void setEnableUpdateCheck(bool value);
+  void setLogExpanded(bool expanded);
 
   /// @brief Sets the user preference to load from SystemScope.
   /// @param [in] value
@@ -248,20 +249,17 @@ private:
    * @param toType A function to convert the QVariant to the desired type.
    */
   template <typename T>
-  std::optional<T> getFromCurrentScope(
-      Setting name, std::function<T(const QVariant &)> toType) const;
+  std::optional<T> getFromCurrentScope(Setting name, std::function<T(const QVariant &)> toType) const;
 
   /**
    * @brief Sets a setting if the value is not `std::nullopt`.
    */
-  template <typename T>
-  void setInCurrentScope(Setting name, const std::optional<T> &value);
+  template <typename T> void setInCurrentScope(Setting name, const std::optional<T> &value);
 
   /// @brief Sets the value of a setting
   /// @param [in] name The Setting to be saved
   /// @param [in] value The Value to be saved
-  template <typename T>
-  void setInCurrentScope(AppConfig::Setting name, T value);
+  template <typename T> void setInCurrentScope(AppConfig::Setting name, T value);
 
   /// @brief Sets the value of a common setting
   /// which should have the same value for all scopes
@@ -269,15 +267,13 @@ private:
   /// @param [in] value The Value to be saved
   template <typename T> void saveToAllScopes(AppConfig::Setting name, T value);
 
-  QVariant getFromCurrentScope(
-      AppConfig::Setting name, const QVariant &defaultValue = QVariant()) const;
+  QVariant getFromCurrentScope(AppConfig::Setting name, const QVariant &defaultValue = QVariant()) const;
 
   /**
    * @brief Finds a value by searching each scope starting with the current
    * scope.
    */
-  QVariant findInAllScopes(
-      AppConfig::Setting name, const QVariant &defaultValue = QVariant()) const;
+  QVariant findInAllScopes(AppConfig::Setting name, const QVariant &defaultValue = QVariant()) const;
 
   /// @brief This method loads config from specified scope
   /// @param [in] scope which should be loaded.
@@ -288,15 +284,23 @@ private:
    */
   QString defaultTlsCertPath() const;
 
-  static const char m_CoreServerName[];
-  static const char m_CoreClientName[];
+  // Used to make the server and client names on windows.
+#ifdef Q_OS_WIN
+  inline static const auto s_winExeTemplate = QStringLiteral("%1.exe");
+#endif
+  inline static const auto s_CoreServerName = QStringLiteral("deskflow-server");
+  inline static const auto s_CoreClientName = QStringLiteral("deskflow-client");
   static const char m_LogDir[];
 
   /// @brief Contains the string values of the settings names that will be saved
   static const char *const m_SettingsName[];
 
-  /// @brief Core config filename (not the Qt settings filename)
-  static const char m_ConfigFilename[];
+  /// @brief Core config file extention (not the Qt settings filename)
+#ifdef Q_OS_WIN
+  inline static const auto s_ConfigFileExt = QStringLiteral("sgc");
+#else
+  inline static const auto s_ConfigFileExt = QStringLiteral("conf");
+#endif
 
   int m_Port = 24800;
   QString m_Interface = "";
@@ -315,20 +319,19 @@ private:
   bool m_InvertConnection = false;
   bool m_ServerGroupChecked = false;
   bool m_UseExternalConfig = false;
-  QString m_ConfigFile = QDir::homePath() + "/" + m_ConfigFilename;
+  QString m_ConfigFile = QStringLiteral("%1/%2.%3").arg(QDir::homePath(), kAppId, s_ConfigFileExt);
   bool m_UseInternalConfig = false;
   bool m_ClientGroupChecked = false;
   QString m_ServerHostname = "";
-  bool m_EnableService =
-      deskflow::gui::kDefaultProcessMode == ProcessMode::kService;
+  bool m_EnableService = deskflow::gui::kDefaultProcessMode == ProcessMode::kService;
   bool m_CloseToTray = true;
   int m_TlsKeyLength = deskflow::gui::kDefaultTlsKeyLength;
   std::optional<QSize> m_MainWindowSize;
   std::optional<QPoint> m_MainWindowPosition;
-  bool m_ShowDevThanks = deskflow::gui::kDefaultShowDevThanks;
   bool m_LoadFromSystemScope = false;
   bool m_ShowCloseReminder = true;
   std::optional<bool> m_EnableUpdateCheck;
+  bool m_logExpanded = true;
 
   /**
    * @brief Flag is set when any TLS is setting is changed, and is reset

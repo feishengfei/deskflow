@@ -21,6 +21,7 @@
 #include "base/Event.h"
 #include "base/EventTypes.h"
 #include "base/String.h"
+#include "deskflow/option_types.h"
 
 class ClientProxy;
 class EventQueueTimer;
@@ -30,11 +31,10 @@ class IStream;
 class Server;
 class IEventQueue;
 
-class ClientProxyUnknown {
+class ClientProxyUnknown
+{
 public:
-  ClientProxyUnknown(
-      deskflow::IStream *stream, double timeout, Server *server,
-      IEventQueue *events);
+  ClientProxyUnknown(deskflow::IStream *stream, double timeout, Server *server, IEventQueue *events);
   ClientProxyUnknown(ClientProxyUnknown const &) = delete;
   ClientProxyUnknown(ClientProxyUnknown &&) = delete;
   ~ClientProxyUnknown();
@@ -54,7 +54,10 @@ public:
   ClientProxy *orphanClientProxy();
 
   //! Get the stream
-  deskflow::IStream *getStream() { return m_stream; }
+  deskflow::IStream *getStream()
+  {
+    return m_stream;
+  }
 
   //@}
 

@@ -24,9 +24,14 @@
 
 class IEventQueue;
 
-class MockStream : public deskflow::IStream {
+namespace {
+
+class MockStream : public deskflow::IStream
+{
 public:
-  MockStream() {}
+  MockStream()
+  {
+  }
   MOCK_METHOD(void, close, (), (override));
   MOCK_METHOD(UInt32, read, (void *, UInt32), (override));
   MOCK_METHOD(void, write, (const void *, UInt32), (override));
@@ -41,3 +46,5 @@ public:
   MOCK_METHOD(bool, isReady, (), (const, override));
   MOCK_METHOD(UInt32, getSize, (), (const, override));
 };
+
+} // namespace

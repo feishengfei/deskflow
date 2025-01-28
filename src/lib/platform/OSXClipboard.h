@@ -26,7 +26,8 @@
 class IOSXClipboardConverter;
 
 //! OS X clipboard implementation
-class OSXClipboard : public IClipboard {
+class OSXClipboard : public IClipboard
+{
 public:
   OSXClipboard();
   virtual ~OSXClipboard();
@@ -49,7 +50,7 @@ private:
   void clearConverters();
 
 private:
-  typedef std::vector<IOSXClipboardConverter *> ConverterList;
+  using ConverterList = std::vector<IOSXClipboardConverter *>;
 
   mutable Time m_time;
   ConverterList m_converters;
@@ -60,7 +61,8 @@ private:
 /*!
 This interface defines the methods common to all Scrap book format
 */
-class IOSXClipboardConverter : public IInterface {
+class IOSXClipboardConverter : public IInterface
+{
 public:
   //! @name accessors
   //@{

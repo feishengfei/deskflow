@@ -24,19 +24,17 @@ namespace deskflow::gui {
 // important: this is used for settings paths on some platforms,
 // and must not be a url. qt automatically converts this to reverse domain
 // notation (rdn), e.g. org.deskflow
-const auto kOrgDomain = DESKFLOW_DOMAIN;
+const auto kOrgDomain = QStringLiteral("deskflow.org");
 
 const auto kLinkDownload = R"(<a href="%1" style="color: %2">Download now</a>)";
 
 const auto kUrlSourceQuery = "source=gui";
-const auto kUrlApp = DESKFLOW_WEBSITE_URL;
+const auto kUrlApp = QStringLiteral("https://deskflow.org");
 const auto kUrlHelp = QString("%1/help?%2").arg(kUrlApp, kUrlSourceQuery);
-const auto kUrlDownload =
-    QString("%1/download?%2").arg(kUrlApp, kUrlSourceQuery);
+const auto kUrlDownload = QString("%1/download?%2").arg(kUrlApp, kUrlSourceQuery);
 
 #if defined(Q_OS_LINUX)
-const auto kUrlGnomeTrayFix =
-    "https://extensions.gnome.org/extension/2890/tray-icons-reloaded/";
+const auto kUrlGnomeTrayFix = "https://extensions.gnome.org/extension/2890/tray-icons-reloaded/";
 #endif
 
 } // namespace deskflow::gui
