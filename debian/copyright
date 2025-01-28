@@ -3,9 +3,11 @@ Source: https://github.com/deskflow/deskflow
 Upstream-Name: deskflow
 Upstream-Contact: Nick Bolton <nick@nbolton.com>
 Files-Excluded:
- res/dist/wix
+ deploy/windows
+ deploy/mac
 Comment:
- res/dist/wix: omit Ms-RL licensed artifacts
+ deploy/windows: VC redist license
+ deploy/mac: No need
 
 Files:
  *
