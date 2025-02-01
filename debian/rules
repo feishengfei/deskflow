@@ -16,3 +16,9 @@ override_dh_auto_build:
 	pandoc -s -f markdown -t man debian/deskflow-server.md -o debian/deskflow-server.1
 	pandoc -s -f markdown -t man debian/deskflow-client.md -o debian/deskflow-client.1
 	dh_auto_build
+
+override_dh_auto_install:
+	dh_auto_install
+	mkdir -p $(CURDIR)/debian/deskflow/usr/share/doc/deskflow/
+	mv $(CURDIR)/debian/deskflow/usr/share/licenses/deskflow/* $(CURDIR)/debian/deskflow/usr/share/doc/deskflow/
+	rm -rf $(CURDIR)/debian/deskflow/usr/share/licenses
