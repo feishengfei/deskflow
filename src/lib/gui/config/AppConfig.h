@@ -1,19 +1,9 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2025 Deskflow Developers
+ * SPDX-FileCopyrightText: (C) 2012 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
@@ -71,7 +61,7 @@ private:
     kLogLevel = 3,
     kLogToFile = 4,
     kLogFilename = 5,
-    kWizardLastRun = 6,
+    // 6 = show first run wizard, obsolete
     kStartedBefore = 7,
     kElevateModeLegacy = 8,
     kElevateMode = 9,
@@ -99,7 +89,7 @@ private:
     // 31 = guid, obsolete
     // 32 = license registry url, obsolete
     // 33 = license next check, obsolete
-    kInvertConnection = 34,
+    // 34 = InvertConnection, obsolete
     // 35 = client-host-mode, obsolete
     // 36 = server-client-mode, obsolete
     kEnableService = 37,
@@ -110,6 +100,8 @@ private:
     kShowCloseReminder = 42,
     kEnableUpdateCheck = 43,
     kLogExpanded = 44,
+    kColorfulIcon = 45,
+    kRequireClientCert = 46
   };
 
 public:
@@ -153,7 +145,6 @@ public:
   const QString &logFilename() const override;
   QString coreServerName() const override;
   QString coreClientName() const override;
-  bool invertConnection() const override;
   void persistLogDir() const override;
   bool languageSync() const override;
   bool invertScrollDirection() const override;
@@ -169,12 +160,12 @@ public:
   bool enableService() const override;
   bool closeToTray() const override;
   bool clientGroupChecked() const override;
+  bool requireClientCerts() const override;
 
   //
   // Getters (new methods)
   //
 
-  bool wizardShouldRun() const;
   bool startedBefore() const;
   QString logDir() const;
   bool serverGroupChecked() const;
@@ -185,6 +176,7 @@ public:
   bool showCloseReminder() const;
   std::optional<bool> enableUpdateCheck() const;
   bool logExpanded() const;
+  bool colorfulTrayIcon() const;
 
   //
   // Setters (overrides)
@@ -206,14 +198,13 @@ public:
   void setCloseToTray(bool minimize) override;
   void setTlsCertPath(const QString &path) override;
   void setTlsKeyLength(int length) override;
-  void setInvertConnection(bool value) override;
+  void setRequireClientCerts(bool requireClientCerts) override;
 
   //
   // Setters (new methods)
   //
 
   void setStartedBefore(bool b);
-  void setWizardHasRun();
   void setServerGroupChecked(bool);
   void setUseExternalConfig(bool);
   void setConfigFile(const QString &);
@@ -226,6 +217,7 @@ public:
   void setShowCloseReminder(bool show);
   void setEnableUpdateCheck(bool value);
   void setLogExpanded(bool expanded);
+  void setColorfulTrayIcon(bool color);
 
   /// @brief Sets the user preference to load from SystemScope.
   /// @param [in] value
@@ -307,7 +299,6 @@ private:
   int m_LogLevel = 0;
   bool m_LogToFile = false;
   QString m_LogFilename = logDir() + deskflow::gui::kDefaultLogFile;
-  int m_WizardLastRun = 0;
   bool m_StartedBefore = false;
   ElevateMode m_ElevateMode = deskflow::gui::kDefaultElevateMode;
   bool m_TlsEnabled = true;
@@ -316,7 +307,6 @@ private:
   bool m_InvertScrollDirection = false;
   bool m_LanguageSync = true;
   bool m_PreventSleep = false;
-  bool m_InvertConnection = false;
   bool m_ServerGroupChecked = false;
   bool m_UseExternalConfig = false;
   QString m_ConfigFile = QStringLiteral("%1/%2.%3").arg(QDir::homePath(), kAppId, s_ConfigFileExt);
@@ -332,6 +322,8 @@ private:
   bool m_ShowCloseReminder = true;
   std::optional<bool> m_EnableUpdateCheck;
   bool m_logExpanded = true;
+  bool m_colorfulTrayIcon = false;
+  bool m_RequireClientCert = true;
 
   /**
    * @brief Flag is set when any TLS is setting is changed, and is reset
@@ -347,5 +339,5 @@ private:
 signals:
   void tlsChanged();
   void screenNameChanged();
-  void invertConnectionChanged();
+  void logLevelChanged();
 };

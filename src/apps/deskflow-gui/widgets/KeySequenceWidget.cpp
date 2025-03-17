@@ -1,19 +1,8 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "KeySequenceWidget.h"
@@ -37,8 +26,8 @@ KeySequenceWidget::KeySequenceWidget(QWidget *parent, const KeySequence &seq)
 
 void KeySequenceWidget::setKeySequence(const KeySequence &seq)
 {
-  keySequence() = seq;
-  backupSequence() = seq;
+  m_KeySequence = seq;
+  m_BackupSequence = seq;
 
   setStatus(Stopped);
   updateOutput();
@@ -61,7 +50,7 @@ void KeySequenceWidget::mousePressEvent(QMouseEvent *event)
 
 void KeySequenceWidget::startRecording()
 {
-  keySequence() = KeySequence();
+  m_KeySequence = KeySequence();
   setDown(true);
   setFocus();
   grabKeyboard();
@@ -71,7 +60,7 @@ void KeySequenceWidget::startRecording()
 void KeySequenceWidget::stopRecording()
 {
   if (!keySequence().valid()) {
-    keySequence() = backupSequence();
+    m_KeySequence = backupSequence();
     updateOutput();
   }
 
@@ -101,7 +90,7 @@ bool KeySequenceWidget::event(QEvent *event)
     case QEvent::FocusOut:
       stopRecording();
       if (!valid()) {
-        keySequence() = backupSequence();
+        m_KeySequence = backupSequence();
         updateOutput();
       }
       break;

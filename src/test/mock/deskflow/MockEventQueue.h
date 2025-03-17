@@ -1,19 +1,8 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2011 Nick Bolton
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2011 Nick Bolton
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
@@ -41,14 +30,10 @@ public:
   MOCK_METHOD(bool, dispatchEvent, (const Event &), (override));
   MOCK_METHOD(IEventJob *, getHandler, (Event::Type, void *), (const, override));
   MOCK_METHOD(void, deleteTimer, (EventQueueTimer *), (override));
-  MOCK_METHOD(Event::Type, getRegisteredType, (const String &), (const, override));
+  MOCK_METHOD(Event::Type, getRegisteredType, (const std::string &), (const, override));
   MOCK_METHOD(void *, getSystemTarget, (), (override));
   MOCK_METHOD(ClientEvents &, forClient, (), (override));
   MOCK_METHOD(IStreamEvents &, forIStream, (), (override));
-  MOCK_METHOD(IpcClientEvents &, forIpcClient, (), (override));
-  MOCK_METHOD(IpcClientProxyEvents &, forIpcClientProxy, (), (override));
-  MOCK_METHOD(IpcServerEvents &, forIpcServer, (), (override));
-  MOCK_METHOD(IpcServerProxyEvents &, forIpcServerProxy, (), (override));
   MOCK_METHOD(IDataSocketEvents &, forIDataSocket, (), (override));
   MOCK_METHOD(IListenSocketEvents &, forIListenSocket, (), (override));
   MOCK_METHOD(ISocketEvents &, forISocket, (), (override));

@@ -1,19 +1,9 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2025 Chris Rizzitello <sithlord48@gmail.com>
+ * SPDX-FileCopyrightText: (C) 2012 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "ScreenSetupView.h"
@@ -38,7 +28,7 @@ ScreenSetupView::ScreenSetupView(QWidget *parent) : QTableView(parent)
   setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-  setIconSize(QSize(64, 64));
+  setIconSize(QSize(96, 96));
   horizontalHeader()->hide();
   verticalHeader()->hide();
 }
@@ -52,6 +42,13 @@ void ScreenSetupView::setModel(QAbstractItemModel *model)
 ScreenSetupModel *ScreenSetupView::model() const
 {
   return qobject_cast<ScreenSetupModel *>(QTableView::model());
+}
+
+void ScreenSetupView::showScreenConfig(int col, int row)
+{
+  ScreenSettingsDialog dlg(this, &model()->screen(col, row), &model()->m_Screens);
+  dlg.exec();
+  Q_EMIT model()->screensChanged();
 }
 
 void ScreenSetupView::setTableSize()
@@ -76,9 +73,7 @@ void ScreenSetupView::mouseDoubleClickEvent(QMouseEvent *event)
     int row = rowAt(event->pos().y());
 
     if (!model()->screen(col, row).isNull()) {
-      ScreenSettingsDialog dlg(this, &model()->screen(col, row), &model()->m_Screens);
-      dlg.exec();
-      Q_EMIT model()->screensChanged();
+      showScreenConfig(col, row);
     }
   } else
     event->ignore();
@@ -110,8 +105,9 @@ void ScreenSetupView::dragMoveEvent(QDragMoveEvent *event)
       // a drop from outside is not allowed if there's a screen already there.
       if (!model()->screen(col, row).isNull())
         event->ignore();
-      else
+      else {
         event->acceptProposedAction();
+      }
     }
   } else
     event->ignore();
@@ -151,8 +147,16 @@ void ScreenSetupView::startDrag(Qt::DropActions)
 
 void ScreenSetupView::initViewItemOption(QStyleOptionViewItem *option) const
 {
+  // HACK make a basic widget and init from it
+  auto w = new QWidget();
+  option->initFrom(w);
+  w->deleteLater();
+  delete w;
+
+  option->decorationSize = QSize(96, 96);
   option->showDecorationSelected = true;
   option->decorationPosition = QStyleOptionViewItem::Top;
-  option->displayAlignment = Qt::AlignCenter;
+  option->decorationAlignment = Qt::AlignHCenter | Qt::AlignVCenter;
+  option->displayAlignment = Qt::AlignTop | Qt::AlignHCenter;
   option->textElideMode = Qt::ElideMiddle;
 }

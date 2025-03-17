@@ -1,44 +1,34 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
- * Copyright (C) 2012 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2024 - 2025 Chris Rizzitello <sithord48@gmail.com>
+ * SPDX-FileCopyrightText: (C) 2012 - 2024 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "MainWindow.h"
 #include "ui_MainWindow.h"
 
 #include "dialogs/AboutDialog.h"
+#include "dialogs/FingerprintDialog.h"
 #include "dialogs/ServerConfigDialog.h"
 #include "dialogs/SettingsDialog.h"
 
+#include "base/String.h"
 #include "common/constants.h"
 #include "gui/Logger.h"
 #include "gui/config/ConfigScopes.h"
 #include "gui/constants.h"
 #include "gui/core/CoreProcess.h"
 #include "gui/diagnostic.h"
+#include "gui/ipc/DaemonIpcClient.h"
 #include "gui/messages.h"
 #include "gui/string_utils.h"
+#include "gui/style_utils.h"
 #include "gui/styles.h"
-#include "gui/tls/TlsFingerprint.h"
+#include "net/FingerprintDatabase.h"
 #include "platform/wayland.h"
 
-#if defined(Q_OS_MAC)
-#include "gui/OSXHelpers.h"
-#endif
 #if defined(Q_OS_LINUX)
 #include "config.h"
 #endif
@@ -46,6 +36,8 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QFileDialog>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -53,6 +45,7 @@
 #include <QNetworkInterface>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QRegularExpressionValidator>
 #include <QScrollBar>
 
 #include <memory>
@@ -67,29 +60,29 @@ using CoreMode = CoreProcess::Mode;
 using CoreConnectionState = CoreProcess::ConnectionState;
 using CoreProcessState = CoreProcess::ProcessState;
 
-const auto kIconFile = ":/icons/128x128/tray.png";
-
-#ifdef Q_OS_MAC
-const auto kLightIconFile = ":/icons/128x128/tray-light.png";
-const auto kDarkIconFile = ":/icons/128x128/tray-dark.png";
-#endif // Q_OS_MAC
-
 MainWindow::MainWindow(ConfigScopes &configScopes, AppConfig &appConfig)
     : ui{std::make_unique<Ui::MainWindow>()},
-      m_ConfigScopes(configScopes),
-      m_AppConfig(appConfig),
-      m_ServerConfig(appConfig, *this),
-      m_CoreProcess(appConfig, m_ServerConfig),
-      m_ServerConnection(this, appConfig, m_ServerConfig, m_ServerConfigDialogState),
-      m_ClientConnection(this, appConfig),
-      m_TlsUtility(appConfig),
-      m_WindowSaveTimer(this),
+      m_configScopes(configScopes),
+      m_appConfig(appConfig),
+      m_serverConfig(appConfig, *this),
+      m_coreProcess(appConfig, m_serverConfig),
+      m_serverConnection(this, appConfig, m_serverConfig, m_serverConfigDialogState),
+      m_clientConnection(this, appConfig),
+      m_tlsUtility(appConfig),
+      m_trayIcon{new QSystemTrayIcon(this)},
+      m_guiDupeChecker{new QLocalServer(this)},
+      m_daemonIpcClient{new ipc::DaemonIpcClient(this)},
+      m_lblSecurityStatus{new QLabel(this)},
+      m_lblStatus{new QLabel(this)},
+      m_btnFingerprint{new QToolButton(this)},
+      m_btnUpdate{new QPushButton(this)},
       m_actionAbout{new QAction(this)},
       m_actionClearSettings{new QAction(tr("Clear settings"), this)},
-      m_actionHelp{new QAction(tr("Report a Bug"), this)},
-      m_actionMinimize{new QAction(tr("&Hide"), this)},
+      m_actionReportBug{new QAction(tr("Report a Bug"), this)},
+      m_actionMinimize{new QAction(tr("&Minimize to tray"), this)},
       m_actionQuit{new QAction(tr("&Quit"), this)},
-      m_actionRestore{new QAction(tr("Show"), this)},
+      m_actionTrayQuit{new QAction(tr("&Quit"), this)},
+      m_actionRestore{new QAction(tr("&Open Deskflow"), this)},
       m_actionSave{new QAction(tr("Save configuration &as..."), this)},
       m_actionSettings{new QAction(tr("Preferences"), this)},
       m_actionStartCore{new QAction(tr("&Start"), this)},
@@ -97,64 +90,102 @@ MainWindow::MainWindow(ConfigScopes &configScopes, AppConfig &appConfig)
       m_actionTestCriticalError{new QAction(tr("Test Critical Error"), this)},
       m_actionTestFatalError{new QAction(tr("Test Fatal Error"), this)}
 {
+  const auto themeName = QStringLiteral("deskflow-%1").arg(iconMode());
+  if (QIcon::themeName().isEmpty())
+    QIcon::setThemeName(themeName);
+  else
+    QIcon::setFallbackThemeName(themeName);
 
   ui->setupUi(this);
 
   // Setup Actions
   m_actionAbout->setText(tr("About %1...").arg(kAppName));
   m_actionAbout->setMenuRole(QAction::AboutRole);
+  m_actionAbout->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::HelpAbout));
 
+#ifndef Q_OS_WIN
   m_actionQuit->setShortcut(QKeySequence::Quit);
+  m_actionTrayQuit->setShortcut(QKeySequence::Quit);
+#else
+  m_actionQuit->setShortcut(QKeySequence(QStringLiteral("Ctrl+Q")));
+  m_actionTrayQuit->setShortcut(QKeySequence(QStringLiteral("Ctrl+Q")));
+#endif
   m_actionQuit->setMenuRole(QAction::QuitRole);
 
+  m_actionQuit->setIcon(QIcon(QIcon::fromTheme("application-exit")));
+  m_actionTrayQuit->setIcon(QIcon(QIcon::fromTheme("application-exit")));
+
+  m_actionClearSettings->setIcon(QIcon::fromTheme(QStringLiteral("edit-clear-all")));
+
   m_actionSettings->setMenuRole(QAction::PreferencesRole);
+  m_actionSettings->setIcon(QIcon::fromTheme(QStringLiteral("configure")));
+
   m_actionSave->setShortcut(QKeySequence(tr("Ctrl+Alt+S")));
+  m_actionSave->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::DocumentSaveAs));
+
   m_actionStartCore->setShortcut(QKeySequence(tr("Ctrl+S")));
+  m_actionStartCore->setIcon(QIcon::fromTheme(QStringLiteral("system-run")));
+
   m_actionStopCore->setShortcut(QKeySequence(tr("Ctrl+T")));
+  m_actionStopCore->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::ProcessStop));
+
+  m_actionReportBug->setIcon(QIcon(QIcon::fromTheme(QStringLiteral("tools-report-bug"))));
 
 #ifdef Q_OS_MAC
   ui->btnToggleLog->setFixedHeight(ui->lblLog->height() * 0.6);
 #endif
 
-  ui->btnToggleLog->setStyleSheet(QStringLiteral("background:rgba(0,0,0,0);"));
-  if (m_AppConfig.logExpanded())
-    ui->btnToggleLog->click();
-
-  toggleLogVisible(m_AppConfig.logExpanded());
+  // Setup the Instance Checking
+  // In case of a previous crash remove first
+  m_guiDupeChecker->removeServer(m_guiSocketName);
+  m_guiDupeChecker->listen(m_guiSocketName);
 
   createMenuBar();
   setupControls();
   connectSlots();
 
-  setIcon();
+  setupTrayIcon();
 
-  m_ConfigScopes.signalReady();
-
-  applyCloseToTray();
+  m_configScopes.signalReady();
 
   updateScreenName();
   applyConfig();
   restoreWindow();
 
-  qDebug().noquote() << "active settings path:" << m_ConfigScopes.activeFilePath();
+  qDebug().noquote() << "active settings path:" << m_configScopes.activeFilePath();
 
   updateSize();
+
+  // Force generation of SHA256 for the localhost
+  if (m_appConfig.tlsEnabled()) {
+    if (!QFile::exists(localFingerprintDb())) {
+      regenerateLocalFingerprints();
+      return;
+    }
+
+    deskflow::FingerprintDatabase db;
+    db.read(localFingerprintDb().toStdString());
+    if (db.fingerprints().size() != kTlsDbSize) {
+      regenerateLocalFingerprints();
+    }
+  }
 }
 
 MainWindow::~MainWindow()
 {
-  m_CoreProcess.cleanup();
+  m_guiDupeChecker->close();
+  m_coreProcess.cleanup();
 }
 
 void MainWindow::restoreWindow()
 {
-  const auto &windowSize = m_AppConfig.mainWindowSize();
+  const auto &windowSize = m_appConfig.mainWindowSize();
   if (windowSize.has_value()) {
     qDebug() << "restoring main window size";
-    resize(windowSize.value());
+    m_expandedSize = windowSize.value();
   }
 
-  const auto &windowPosition = m_AppConfig.mainWindowPosition();
+  const auto &windowPosition = m_appConfig.mainWindowPosition();
   if (windowPosition.has_value()) {
     int x = 0;
     int y = 0;
@@ -179,24 +210,6 @@ void MainWindow::restoreWindow()
     QRect screenGeometry = screen->geometry();
     move(screenGeometry.center() - rect().center());
   }
-
-  // give the window chance to restore its size and position before the window
-  // size and position are saved. this prevents the window from being saved
-  // with the wrong size and position.
-  m_SaveWindow = true;
-}
-
-void MainWindow::saveWindow()
-{
-  if (!m_SaveWindow) {
-    qDebug() << "not yet ready to save window size and position, skipping";
-    return;
-  }
-
-  qDebug() << "saving window size and position";
-  m_AppConfig.setMainWindowSize(size());
-  m_AppConfig.setMainWindowPosition(pos());
-  m_ConfigScopes.save();
 }
 
 void MainWindow::setupControls()
@@ -204,19 +217,33 @@ void MainWindow::setupControls()
   setWindowTitle(kAppName);
 
   secureSocket(false);
-  updateLocalFingerprint();
 
-  ui->m_pLabelUpdate->setStyleSheet(kStyleNoticeLabel);
-  ui->m_pLabelUpdate->hide();
+  ui->lblIpAddresses->setText(tr("This computer's IP addresses: %1").arg(getIPAddresses()));
 
-  ui->m_pLabelNotice->setStyleSheet(kStyleNoticeLabel);
-  ui->m_pLabelNotice->hide();
-
-  ui->m_pLabelIpAddresses->setText(tr("This computer's IP addresses: %1").arg(getIPAddresses()));
-
-  if (m_AppConfig.lastVersion() != kVersion) {
-    m_AppConfig.setLastVersion(kVersion);
+  if (m_appConfig.lastVersion() != kVersion) {
+    m_appConfig.setLastVersion(kVersion);
   }
+
+  // Setup the log toggle, set its initial state to closed
+  ui->btnToggleLog->setStyleSheet(kStyleFlatButton);
+  if (m_appConfig.logExpanded()) {
+    ui->btnToggleLog->setArrowType(Qt::DownArrow);
+    ui->textLog->setVisible(true);
+    ui->btnToggleLog->click();
+  } else {
+    ui->textLog->setVisible(false);
+  }
+
+  ui->serverOptions->setVisible(false);
+  ui->clientOptions->setVisible(false);
+  ui->rbModeClient->setChecked(m_appConfig.clientGroupChecked());
+  ui->rbModeServer->setChecked(m_appConfig.serverGroupChecked());
+
+  if (m_appConfig.clientGroupChecked() || m_appConfig.serverGroupChecked())
+    updateModeControls(m_appConfig.serverGroupChecked());
+
+  ui->lineEditName->setValidator(new QRegularExpressionValidator(m_nameRegEx, this));
+  ui->lineEditName->setVisible(false);
 
 #if defined(Q_OS_MAC)
 
@@ -224,6 +251,32 @@ void MainWindow::setupControls()
   ui->rbModeClient->setAttribute(Qt::WA_MacShowFocusRect, 0);
 
 #endif
+
+  const auto trayItemSize = QSize(24, 24);
+  m_btnFingerprint->setStyleSheet(kStyleFlatButtonHoverable);
+  m_btnFingerprint->setIcon(QIcon::fromTheme(QStringLiteral("fingerprint")));
+  m_btnFingerprint->setFixedSize(trayItemSize);
+  m_btnFingerprint->setIconSize(trayItemSize);
+  m_btnFingerprint->setAutoRaise(true);
+  m_btnFingerprint->setToolTip(tr("View local fingerprint"));
+  ui->statusBar->insertPermanentWidget(0, m_btnFingerprint);
+
+  m_lblSecurityStatus->setVisible(false);
+  m_lblSecurityStatus->setFixedSize(trayItemSize);
+  m_lblSecurityStatus->setScaledContents(true);
+  ui->statusBar->insertPermanentWidget(1, m_lblSecurityStatus);
+
+  ui->statusBar->insertPermanentWidget(2, m_lblStatus, 1);
+
+  m_btnUpdate->setVisible(false);
+  m_btnUpdate->setStyleSheet(kStyleFlatButtonHoverable);
+  m_btnUpdate->setFlat(true);
+  m_btnUpdate->setText(tr("Update available"));
+  m_btnUpdate->setLayoutDirection(Qt::RightToLeft);
+  m_btnUpdate->setIcon(QIcon::fromTheme(QStringLiteral("software-updates-release")));
+  m_btnUpdate->setFixedHeight(24);
+  m_btnUpdate->setIconSize(trayItemSize);
+  ui->statusBar->insertPermanentWidget(3, m_btnUpdate);
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -235,48 +288,30 @@ void MainWindow::setupControls()
 // signal is emitted from the thread that owns the receiver's object.
 void MainWindow::connectSlots()
 {
+  connect(&Logger::instance(), &Logger::newLine, this, &MainWindow::handleLogLine);
 
-  connect(
-      &Logger::instance(), &Logger::newLine, this, //
-      [this](const QString &line) { handleLogLine(line); }
-  );
+  connect(this, &MainWindow::shown, this, &MainWindow::firstShown, Qt::QueuedConnection);
 
-  connect(this, &MainWindow::shown, this, &MainWindow::onShown, Qt::QueuedConnection);
+  connect(&m_configScopes, &ConfigScopes::saving, this, &MainWindow::configScopesSaving, Qt::DirectConnection);
 
-  connect(&m_ConfigScopes, &ConfigScopes::saving, this, &MainWindow::onConfigScopesSaving, Qt::DirectConnection);
+  connect(&m_appConfig, &AppConfig::tlsChanged, this, &MainWindow::appConfigTlsChanged);
+  connect(&m_appConfig, &AppConfig::screenNameChanged, this, &MainWindow::updateScreenName);
+  connect(&m_appConfig, &AppConfig::logLevelChanged, &m_coreProcess, &CoreProcess::applyLogLevel);
 
-  connect(&m_AppConfig, &AppConfig::tlsChanged, this, &MainWindow::onAppConfigTlsChanged);
-
-  connect(&m_AppConfig, &AppConfig::screenNameChanged, this, &MainWindow::onAppConfigScreenNameChanged);
-
-  connect(&m_AppConfig, &AppConfig::invertConnectionChanged, this, &MainWindow::onAppConfigInvertConnection);
-
-  connect(&m_CoreProcess, &CoreProcess::starting, this, &MainWindow::onCoreProcessStarting, Qt::DirectConnection);
-
-  connect(&m_CoreProcess, &CoreProcess::error, this, &MainWindow::onCoreProcessError);
-
-  connect(
-      &m_CoreProcess, &CoreProcess::logLine, this, //
-      [this](const QString &line) { handleLogLine(line); }
-  );
-
-  connect(&m_CoreProcess, &CoreProcess::processStateChanged, this, &MainWindow::onCoreProcessStateChanged);
-
-  connect(&m_CoreProcess, &CoreProcess::connectionStateChanged, this, &MainWindow::onCoreConnectionStateChanged);
-
-  connect(&m_CoreProcess, &CoreProcess::secureSocket, this, &MainWindow::onCoreProcessSecureSocket);
+  connect(&m_coreProcess, &CoreProcess::starting, this, &MainWindow::coreProcessStarting, Qt::DirectConnection);
+  connect(&m_coreProcess, &CoreProcess::error, this, &MainWindow::coreProcessError);
+  connect(&m_coreProcess, &CoreProcess::logLine, this, &MainWindow::handleLogLine);
+  connect(&m_coreProcess, &CoreProcess::processStateChanged, this, &MainWindow::coreProcessStateChanged);
+  connect(&m_coreProcess, &CoreProcess::connectionStateChanged, this, &MainWindow::coreConnectionStateChanged);
+  connect(&m_coreProcess, &CoreProcess::secureSocket, this, &MainWindow::secureSocket);
 
   connect(m_actionAbout, &QAction::triggered, this, &MainWindow::openAboutDialog);
   connect(m_actionClearSettings, &QAction::triggered, this, &MainWindow::clearSettings);
-  connect(m_actionHelp, &QAction::triggered, this, &MainWindow::openHelpUrl);
+  connect(m_actionReportBug, &QAction::triggered, this, &MainWindow::openHelpUrl);
   connect(m_actionMinimize, &QAction::triggered, this, &MainWindow::hide);
 
-  connect(m_actionQuit, &QAction::triggered, qApp, [this] {
-    qDebug() << "quitting application";
-    m_Quitting = true;
-    QApplication::quit();
-  });
-
+  connect(m_actionQuit, &QAction::triggered, this, &MainWindow::close);
+  connect(m_actionTrayQuit, &QAction::triggered, this, &MainWindow::close);
   connect(m_actionRestore, &QAction::triggered, this, &MainWindow::showAndActivate);
   connect(m_actionSave, &QAction::triggered, this, &MainWindow::saveConfig);
   connect(m_actionSettings, &QAction::triggered, this, &MainWindow::openSettings);
@@ -285,48 +320,41 @@ void MainWindow::connectSlots()
   connect(m_actionTestFatalError, &QAction::triggered, this, &MainWindow::testFatalError);
   connect(m_actionTestCriticalError, &QAction::triggered, this, &MainWindow::testCriticalError);
 
-  connect(&m_VersionChecker, &VersionChecker::updateFound, this, &MainWindow::onVersionCheckerUpdateFound);
-
-  connect(&m_WindowSaveTimer, &QTimer::timeout, this, &MainWindow::onWindowSaveTimerTimeout);
+  connect(&m_versionChecker, &VersionChecker::updateFound, this, &MainWindow::versionCheckerUpdateFound);
 
 // Mac os tray will only show a menu
 #ifndef Q_OS_MAC
-  connect(&m_TrayIcon, &TrayIcon::activated, this, &MainWindow::onTrayIconActivated);
+  connect(m_trayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayIconActivated);
 #endif
 
-  connect(
-      &m_ServerConnection, &ServerConnection::configureClient, this, &MainWindow::onServerConnectionConfigureClient
-  );
+  connect(&m_serverConnection, &ServerConnection::configureClient, this, &MainWindow::serverConnectionConfigureClient);
 
-  connect(&m_ServerConnection, &ServerConnection::messageShowing, this, &MainWindow::showAndActivate);
-  connect(&m_ClientConnection, &ClientConnection::messageShowing, this, &MainWindow::showAndActivate);
+  connect(&m_serverConnection, &ServerConnection::messageShowing, this, &MainWindow::showAndActivate);
+  connect(&m_clientConnection, &ClientConnection::messageShowing, this, &MainWindow::showAndActivate);
 
   connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
   connect(ui->btnApplySettings, &QPushButton::clicked, this, &MainWindow::resetCore);
   connect(ui->btnConnect, &QPushButton::clicked, this, &MainWindow::resetCore);
-  connect(ui->btnConnectToClient, &QPushButton::clicked, this, &MainWindow::resetCore);
 
   connect(ui->lineHostname, &QLineEdit::returnPressed, ui->btnConnect, &QPushButton::click);
-  connect(ui->lineHostname, &QLineEdit::textChanged, &m_CoreProcess, &deskflow::gui::CoreProcess::setAddress);
-
-  connect(ui->lineClientIp, &QLineEdit::returnPressed, ui->btnConnectToClient, &QPushButton::click);
-  connect(ui->lineClientIp, &QLineEdit::textChanged, &m_CoreProcess, &deskflow::gui::CoreProcess::setAddress);
+  connect(ui->lineHostname, &QLineEdit::textChanged, &m_coreProcess, &deskflow::gui::CoreProcess::setAddress);
 
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] { showConfigureServer(""); });
   connect(ui->lblComputerName, &QLabel::linkActivated, this, &MainWindow::openSettings);
-  connect(ui->lblMyFingerprint, &QLabel::linkActivated, this, &MainWindow::showMyFingerprint);
+  connect(m_btnFingerprint, &QToolButton::clicked, this, &MainWindow::showMyFingerprint);
 
-  connect(ui->rbModeServer, &QRadioButton::clicked, this, &MainWindow::setModeServer);
-  connect(ui->rbModeClient, &QRadioButton::clicked, this, &MainWindow::setModeClient);
+  connect(ui->rbModeServer, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
+  connect(ui->rbModeClient, &QRadioButton::toggled, this, &MainWindow::coreModeToggled);
 
   connect(ui->btnToggleLog, &QAbstractButton::toggled, this, &MainWindow::toggleLogVisible);
-}
 
-void MainWindow::onAppAboutToQuit()
-{
-  if (m_SaveOnExit) {
-    m_ConfigScopes.save();
-  }
+  connect(m_btnUpdate, &QPushButton::clicked, this, &MainWindow::openGetNewVersionUrl);
+
+  connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::showAndActivate);
+
+  connect(ui->btnEditName, &QPushButton::clicked, this, &MainWindow::showHostNameEditor);
+
+  connect(ui->lineEditName, &QLineEdit::editingFinished, this, &MainWindow::setHostName);
 }
 
 void MainWindow::toggleLogVisible(bool visible)
@@ -334,18 +362,18 @@ void MainWindow::toggleLogVisible(bool visible)
   if (visible) {
     ui->btnToggleLog->setArrowType(Qt::DownArrow);
     ui->textLog->setVisible(true);
-    m_AppConfig.setLogExpanded(true);
+    m_appConfig.setLogExpanded(true);
   } else {
     ui->btnToggleLog->setArrowType(Qt::RightArrow);
     m_expandedSize = size();
     ui->textLog->setVisible(false);
-    m_AppConfig.setLogExpanded(false);
+    m_appConfig.setLogExpanded(false);
   }
-  // 10 ms is long enough to process events and quick enough to not see the visual change.
-  QTimer::singleShot(10, this, &MainWindow::updateSize);
+  // 1 ms delay is to make sure we have left the function before calling updateSize
+  QTimer::singleShot(1, this, &MainWindow::updateSize);
 }
 
-void MainWindow::onShown()
+void MainWindow::firstShown()
 {
   // if a critical error was shown just before the main window (i.e. on app
   // load), it will be hidden behind the main window. therefore we need to raise
@@ -355,49 +383,36 @@ void MainWindow::onShown()
   // this we delay the error dialog raise by a split second. this seems a bit
   // hacky and fragile, so maybe there's a better approach.
   const auto kCriticalDialogDelay = 100;
-  QTimer::singleShot(kCriticalDialogDelay, this, [] { messages::raiseCriticalDialog(); });
+  QTimer::singleShot(kCriticalDialogDelay, this, &messages::raiseCriticalDialog);
 }
 
-void MainWindow::onConfigScopesSaving()
+void MainWindow::configScopesSaving()
 {
-  m_ServerConfig.commit();
+  m_serverConfig.commit();
 }
 
-void MainWindow::onAppConfigTlsChanged()
+void MainWindow::appConfigTlsChanged()
 {
-  updateLocalFingerprint();
-  if (m_TlsUtility.isEnabled()) {
-    m_TlsUtility.generateCertificate();
+  if (m_tlsUtility.isEnabled() && !QFile::exists(m_appConfig.tlsCertPath())) {
+    m_tlsUtility.generateCertificate();
   }
+  updateSecurityIcon(m_lblSecurityStatus->isVisible());
 }
 
-void MainWindow::onTrayIconActivated(QSystemTrayIcon::ActivationReason reason)
+void MainWindow::trayIconActivated(QSystemTrayIcon::ActivationReason reason)
 {
   if (reason != QSystemTrayIcon::Trigger)
     return;
   isVisible() ? hide() : showAndActivate();
 }
 
-void MainWindow::onVersionCheckerUpdateFound(const QString &version)
+void MainWindow::versionCheckerUpdateFound(const QString &version)
 {
-  const auto link = QString(kLinkDownload).arg(kUrlDownload, kColorWhite);
-  const auto text = tr("A new version is available (v%1). %2").arg(version, link);
-
-  ui->m_pLabelUpdate->show();
-  ui->m_pLabelUpdate->setText(text);
+  m_btnUpdate->setVisible(true);
+  m_btnUpdate->setToolTip(tr("A new version v%1 is avilable").arg(version));
 }
 
-void MainWindow::onAppConfigScreenNameChanged()
-{
-  updateScreenName();
-}
-
-void MainWindow::onAppConfigInvertConnection()
-{
-  applyConfig();
-}
-
-void MainWindow::onCoreProcessError(CoreProcess::Error error)
+void MainWindow::coreProcessError(CoreProcess::Error error)
 {
   if (error == CoreProcess::Error::AddressMissing) {
     QMessageBox::warning(
@@ -416,14 +431,14 @@ void MainWindow::onCoreProcessError(CoreProcess::Error error)
 
 void MainWindow::startCore()
 {
-  m_ClientConnection.setShowMessage();
-  m_CoreProcess.start();
+  m_clientConnection.setShowMessage();
+  m_coreProcess.start();
 }
 
 void MainWindow::stopCore()
 {
   qDebug() << "stopping core process";
-  m_CoreProcess.stop();
+  m_coreProcess.stop();
 }
 
 void MainWindow::testFatalError() const
@@ -443,18 +458,18 @@ void MainWindow::clearSettings()
     return;
   }
 
-  m_CoreProcess.stop();
+  m_coreProcess.stop();
+  m_coreProcess.clearSettings();
 
-  m_Quitting = true;
-  m_SaveOnExit = false;
-  diagnostic::clearSettings(m_ConfigScopes, true);
+  m_saveOnExit = false;
+  diagnostic::clearSettings(m_configScopes, true);
 }
 
 bool MainWindow::saveConfig()
 {
   QString fileName = QFileDialog::getSaveFileName(this, tr("Save configuration as..."));
 
-  if (!fileName.isEmpty() && !m_ServerConfig.save(fileName)) {
+  if (!fileName.isEmpty() && !m_serverConfig.save(fileName)) {
     QMessageBox::warning(this, tr("Save failed"), tr("Could not save configuration to file."));
     return true;
   }
@@ -473,40 +488,38 @@ void MainWindow::openHelpUrl() const
   QDesktopServices::openUrl(QUrl(kUrlHelp));
 }
 
+void MainWindow::openGetNewVersionUrl() const
+{
+  QDesktopServices::openUrl(kUrlDownload);
+}
+
 void MainWindow::openSettings()
 {
-  auto dialog = SettingsDialog(this, m_AppConfig, m_ServerConfig, m_CoreProcess);
+  auto dialog = SettingsDialog(this, m_appConfig, m_serverConfig, m_coreProcess);
 
   if (dialog.exec() == QDialog::Accepted) {
-    m_ConfigScopes.save();
+    m_configScopes.save();
 
     applyConfig();
-    applyCloseToTray();
 
-    if (m_CoreProcess.isStarted()) {
-      m_CoreProcess.restart();
+    if (m_coreProcess.isStarted()) {
+      m_coreProcess.restart();
     }
   }
 }
 
 void MainWindow::resetCore()
 {
-  m_ClientConnection.setShowMessage();
-  m_CoreProcess.restart();
+  m_clientConnection.setShowMessage();
+  m_coreProcess.restart();
 }
 
 void MainWindow::updateSize()
 {
-#ifdef Q_OS_MAC
-  // On mac os the titlebar is part of the height so we need to adjust our Y coord to avoid moving the window up
-  const auto kTitleBarOffset = 28;
-#else
-  const auto kTitleBarOffset = 0;
-#endif
-  if (ui->textLog->isVisible()) {
+  if (m_appConfig.logExpanded()) {
     setMaximumHeight(16777215);
     setMaximumWidth(16777215);
-    setGeometry(x(), y() + kTitleBarOffset, m_expandedSize.width(), m_expandedSize.height());
+    resize(m_expandedSize);
   } else {
     adjustSize();
     // Prevent Resize with log collapsed
@@ -517,110 +530,133 @@ void MainWindow::updateSize()
 
 void MainWindow::showMyFingerprint()
 {
-  QMessageBox::information(this, "TLS fingerprint", TlsFingerprint::local().readFirst());
-}
-
-void MainWindow::setModeServer()
-{
-  enableServer(true);
-  enableClient(false);
-  m_ConfigScopes.save();
-}
-
-void MainWindow::setModeClient()
-{
-  enableClient(true);
-  enableServer(false);
-  m_ConfigScopes.save();
-}
-
-void MainWindow::onWindowSaveTimerTimeout()
-{
-  saveWindow();
-}
-
-void MainWindow::onServerConnectionConfigureClient(const QString &clientName)
-{
-  m_ServerConfigDialogState.setVisible(true);
-  ServerConfigDialog dialog(this, m_ServerConfig, m_AppConfig);
-  if (dialog.addClient(clientName) && dialog.exec() == QDialog::Accepted) {
-    m_CoreProcess.restart();
+  if (!QFile::exists(localFingerprintDb())) {
+    if (regenerateLocalFingerprints())
+      showMyFingerprint();
+    return;
   }
-  m_ServerConfigDialogState.setVisible(false);
+
+  deskflow::FingerprintDatabase db;
+  db.read(localFingerprintDb().toStdString());
+  if (db.fingerprints().size() != kTlsDbSize) {
+    if (regenerateLocalFingerprints())
+      showMyFingerprint();
+    return;
+  }
+
+  QList<deskflow::FingerprintData> fingerprints;
+  fingerprints.reserve(db.fingerprints().size());
+  std::copy(db.fingerprints().begin(), db.fingerprints().end(), std::back_inserter(fingerprints));
+
+  FingerprintDialog fingerprintDialog(this, fingerprints);
+  fingerprintDialog.exec();
+}
+
+void MainWindow::coreModeToggled()
+{
+  auto serverMode = ui->rbModeServer->isChecked();
+
+  const auto mode = serverMode ? QStringLiteral("server enabled") : QStringLiteral("client enabled");
+  qDebug() << mode;
+
+  m_appConfig.setServerGroupChecked(serverMode);
+  m_appConfig.setClientGroupChecked(!serverMode);
+  m_configScopes.save();
+
+  updateModeControls(serverMode);
+}
+
+void MainWindow::updateModeControls(bool serverMode)
+{
+  ui->serverOptions->setVisible(serverMode);
+  ui->clientOptions->setVisible(!serverMode);
+  ui->lblNoMode->setVisible(false);
+  ui->btnToggleCore->setEnabled(true);
+  m_actionStartCore->setEnabled(true);
+  auto expectedCoreMode = serverMode ? CoreProcess::Mode::Server : CoreProcess::Mode::Client;
+  if (m_coreProcess.isStarted() && m_coreProcess.mode() != expectedCoreMode)
+    m_coreProcess.stop();
+  m_coreProcess.setMode(expectedCoreMode);
+  if (serverMode) {
+    // The server can run without any clients configured, and this is actually
+    // what you'll want to do the first time since you'll be prompted when an
+    // unrecognized client tries to connect.
+    if (!m_appConfig.startedBefore() && !m_coreProcess.isStarted()) {
+      qDebug() << "auto-starting core server for first time";
+      m_coreProcess.start();
+      messages::showFirstServerStartMessage(this);
+    }
+  }
+}
+
+void MainWindow::updateSecurityIcon(bool visible)
+{
+  m_lblSecurityStatus->setVisible(visible);
+  if (!visible)
+    return;
+
+  bool secureSocket = m_appConfig.tlsEnabled();
+
+  const auto txt =
+      secureSocket ? tr("%1 Encryption Enabled").arg(m_coreProcess.secureSocketVersion()) : tr("Encryption Disabled");
+  m_lblSecurityStatus->setToolTip(txt);
+
+  const auto icon = QIcon::fromTheme(secureSocket ? QIcon::ThemeIcon::SecurityHigh : QIcon::ThemeIcon::SecurityLow);
+  m_lblSecurityStatus->setPixmap(icon.pixmap(QSize(32, 32)));
+}
+
+void MainWindow::serverConnectionConfigureClient(const QString &clientName)
+{
+  m_serverConfigDialogState.setVisible(true);
+  ServerConfigDialog dialog(this, m_serverConfig, m_appConfig);
+  if (dialog.addClient(clientName) && dialog.exec() == QDialog::Accepted) {
+    m_coreProcess.restart();
+  }
+  m_serverConfigDialogState.setVisible(false);
 }
 
 //////////////////////////////////////////////////////////////////////////////
 // End slots
 //////////////////////////////////////////////////////////////////////////////
 
-void MainWindow::resizeEvent(QResizeEvent *event)
-{
-  QMainWindow::resizeEvent(event);
-
-  // postpone save so that settings are not written every delta change.
-  m_WindowSaveTimer.setSingleShot(true);
-  m_WindowSaveTimer.start(1000);
-}
-
-void MainWindow::moveEvent(QMoveEvent *event)
-{
-  QMainWindow::moveEvent(event);
-
-  // postpone save so that settings are not written every delta change.
-  m_WindowSaveTimer.setSingleShot(true);
-  m_WindowSaveTimer.start(1000);
-}
-
 void MainWindow::open()
 {
-
-  QList<QAction *> trayActions{m_actionStartCore, m_actionStopCore, nullptr, m_actionQuit};
-
-#ifdef Q_OS_MAC
-  // Duplicate quit needed for mac os tray menu
-  QAction *actionTrayQuit = new QAction(tr("Quit Deskflow"), this);
-  actionTrayQuit->setShortcut(QKeySequence::Quit);
-
-  m_actionRestore->setText(tr("Open Deskflow"));
-  trayActions.insert(3, m_actionRestore);
-  trayActions.append(nullptr);
-  trayActions.append(actionTrayQuit);
-#endif
-  m_TrayIcon.create(trayActions);
-
-  if (m_AppConfig.autoHide()) {
-    hide();
-  } else {
+  if (!m_appConfig.enableUpdateCheck().has_value()) {
     showAndActivate();
+    m_appConfig.setEnableUpdateCheck(messages::showUpdateCheckOption(this));
+    m_configScopes.save();
   }
 
-  if (!m_AppConfig.enableUpdateCheck().has_value()) {
-    m_AppConfig.setEnableUpdateCheck(messages::showUpdateCheckOption(this));
-    m_ConfigScopes.save();
-  }
-
-  if (m_AppConfig.enableUpdateCheck().value()) {
-    m_VersionChecker.checkLatest();
+  if (m_appConfig.enableUpdateCheck().value()) {
+    m_versionChecker.checkLatest();
   } else {
     qDebug() << "update check disabled";
   }
 
-  if (m_AppConfig.startedBefore()) {
-    m_CoreProcess.start();
+  m_coreProcess.applyLogLevel();
+
+  if (m_appConfig.startedBefore()) {
+    m_coreProcess.start();
+  }
+
+  if (m_appConfig.autoHide()) {
+    hide();
+  } else {
+    showAndActivate();
   }
 }
 
-void MainWindow::onCoreProcessStarting()
+void MainWindow::coreProcessStarting()
 {
   if (deskflow::platform::isWayland()) {
-    m_WaylandWarnings.showOnce(this, m_CoreProcess.mode());
+    m_waylandWarnings.showOnce(this, m_coreProcess.mode());
   }
   saveSettings();
 }
 
 void MainWindow::setStatus(const QString &status)
 {
-  ui->m_pStatusLabel->setText(status);
+  m_lblStatus->setText(status);
 }
 
 void MainWindow::createMenuBar()
@@ -636,21 +672,15 @@ void MainWindow::createMenuBar()
   auto menuEdit = new QMenu(tr("Edit"));
   menuEdit->addAction(m_actionSettings);
 
-  auto menuWindow = new QMenu(tr("Window"));
-  menuWindow->addAction(m_actionMinimize);
-
   auto menuHelp = new QMenu(tr("Help"));
   menuHelp->addAction(m_actionAbout);
-  menuHelp->addAction(m_actionHelp);
+  menuHelp->addAction(m_actionReportBug);
   menuHelp->addSeparator();
   menuHelp->addAction(m_actionClearSettings);
 
   auto menuBar = new QMenuBar(this);
   menuBar->addMenu(menuFile);
   menuBar->addMenu(menuEdit);
-#if !defined(Q_OS_MAC)
-  menuBar->addMenu(menuWindow);
-#endif
   menuBar->addMenu(menuHelp);
 
   const auto enableTestMenu = strToTrue(qEnvironmentVariable("DESKFLOW_TEST_MENU"));
@@ -664,52 +694,58 @@ void MainWindow::createMenuBar()
   setMenuBar(menuBar);
 }
 
-void MainWindow::applyConfig()
+void MainWindow::setupTrayIcon()
 {
-  enableServer(m_AppConfig.serverGroupChecked());
-  enableClient(m_AppConfig.clientGroupChecked());
+  auto trayMenu = new QMenu(this);
+  trayMenu->addActions({m_actionStartCore, m_actionStopCore, m_actionMinimize, m_actionRestore, m_actionTrayQuit});
+  trayMenu->insertSeparator(m_actionMinimize);
+  trayMenu->insertSeparator(m_actionTrayQuit);
+  m_trayIcon->setContextMenu(trayMenu);
 
-  ui->lineHostname->setText(m_AppConfig.serverHostname());
-  ui->lineClientIp->setText(m_ServerConfig.getClientAddress());
+  setIcon();
+  m_trayIcon->show();
 }
 
-void MainWindow::applyCloseToTray() const
+void MainWindow::applyConfig()
 {
-  QApplication::setQuitOnLastWindowClosed(!m_AppConfig.closeToTray());
+  ui->lineHostname->setText(m_appConfig.serverHostname());
+  updateLocalFingerprint();
+  setIcon();
+
+  if (!m_appConfig.serverGroupChecked() && !m_appConfig.clientGroupChecked())
+    return;
+  updateModeControls(m_appConfig.serverGroupChecked());
 }
 
 void MainWindow::saveSettings()
 {
-  m_AppConfig.setServerGroupChecked(ui->rbModeServer->isChecked());
-  m_AppConfig.setClientGroupChecked(ui->rbModeClient->isChecked());
-  m_AppConfig.setServerHostname(ui->lineHostname->text());
-  m_ServerConfig.setClientAddress(ui->lineClientIp->text());
+  m_appConfig.setServerGroupChecked(ui->rbModeServer->isChecked());
+  m_appConfig.setClientGroupChecked(ui->rbModeClient->isChecked());
+  m_appConfig.setServerHostname(ui->lineHostname->text());
 
-  m_ConfigScopes.save();
+  m_configScopes.save();
 }
 
 void MainWindow::setIcon()
 {
-  QIcon icon;
-#ifdef Q_OS_MAC
-  switch (getOSXIconsTheme()) {
-  case IconsTheme::ICONS_DARK:
-    icon.addFile(kDarkIconFile);
-    break;
-  case IconsTheme::ICONS_LIGHT:
-    icon.addFile(kLightIconFile);
-    break;
-  case IconsTheme::ICONS_TEMPLATE:
-  default:
-    icon.addFile(kDarkIconFile);
-    icon.setIsMask(true);
-    break;
+  // Using a theme icon that is packed in exe renders an invisible icon
+  // Instead use the resource path of the packed icon
+  // TODO Report to Qt ref the bug here
+#ifndef Q_OS_MAC
+  QString iconString = QStringLiteral(":/icons/deskflow-%1/apps/64/deskflow").arg(iconMode());
+  if (!appConfig().colorfulTrayIcon()) {
+    iconString.append(QStringLiteral("-symbolic"));
   }
+  m_trayIcon->setIcon(QIcon(iconString));
 #else
-  icon.addFile(kIconFile);
+  if (m_appConfig.colorfulTrayIcon()) {
+    m_trayIcon->setIcon(QIcon::fromTheme(QStringLiteral("deskflow")));
+  } else {
+    auto icon = QIcon::fromTheme(QStringLiteral("deskflow-symbolic"));
+    icon.setIsMask(true);
+    m_trayIcon->setIcon(icon);
+  }
 #endif
-
-  m_TrayIcon.setIcon(icon);
 }
 
 void MainWindow::handleLogLine(const QString &line)
@@ -742,54 +778,68 @@ void MainWindow::updateFromLogLine(const QString &line)
 void MainWindow::checkConnected(const QString &line)
 {
   if (ui->rbModeServer->isChecked()) {
-    m_ServerConnection.handleLogLine(line);
-    ui->m_pLabelServerState->updateServerState(line);
+    m_serverConnection.handleLogLine(line);
   } else {
-    m_ClientConnection.handleLogLine(line);
-    ui->m_pLabelClientState->updateClientState(line);
+    m_clientConnection.handleLogLine(line);
   }
 }
 
 void MainWindow::checkFingerprint(const QString &line)
 {
-  static const QRegularExpression re(".*server fingerprint: ([A-F0-9:]+)");
+  static const QRegularExpression re(R"(.*peer fingerprint: \(SHA1\) ([A-F0-9:]+) \(SHA256\) ([A-F0-9:]+))");
   auto match = re.match(line);
   if (!match.hasMatch()) {
     return;
   }
 
-  auto fingerprint = match.captured(1);
-  if (TlsFingerprint::trustedServers().isTrusted(fingerprint)) {
+  const deskflow::FingerprintData sha1 = {
+      deskflow::fingerprintTypeToString(deskflow::FingerprintType::SHA1),
+      deskflow::string::fromHex(match.captured(1).toStdString())
+  };
+
+  const auto sha256Text = match.captured(2);
+
+  const deskflow::FingerprintData sha256 = {
+      deskflow::fingerprintTypeToString(deskflow::FingerprintType::SHA256),
+      deskflow::string::fromHex(sha256Text.toStdString())
+  };
+
+  const bool isClient = m_coreProcess.mode() == CoreMode::Client;
+
+  if ((isClient && m_checkedServers.contains(sha256Text)) || (!isClient && m_checkedClients.contains(sha256Text))) {
+    qDebug("ignoring fingerprint, already handled");
     return;
   }
 
-  static bool messageBoxAlreadyShown = false;
+  deskflow::FingerprintDatabase db;
+  db.read(trustedFingerprintDb().toStdString());
 
-  if (!messageBoxAlreadyShown) {
-    m_CoreProcess.stop();
+  if (db.isTrusted(sha256)) {
+    qDebug("fingerprint is trusted");
+    return;
+  }
 
-    messageBoxAlreadyShown = true;
-    QMessageBox::StandardButton fingerprintReply = QMessageBox::information(
-        this, tr("Security question"),
-        tr("<p>You are connecting to a server.</p>"
-           "<p>Here is it's TLS fingerprint:</p>"
-           "<p>%1</p>"
-           "<p>Compare this fingerprint to the one on your server's screen. "
-           "If the two don't match exactly, then it's probably not the server "
-           "you're expecting (it could be a malicious user).</p>"
-           "<p>Do you want to trust this fingerprint for future "
-           "connections? If you don't, a connection cannot be made.</p>")
-            .arg(fingerprint),
-        QMessageBox::Yes | QMessageBox::No
-    );
+  if (isClient) {
+    m_checkedServers.append(sha256Text);
+    m_coreProcess.stop();
+  } else {
+    m_checkedClients.append(sha256Text);
+  }
 
-    if (fingerprintReply == QMessageBox::Yes) {
-      // start core process again after trusting fingerprint.
-      TlsFingerprint::trustedServers().trust(fingerprint);
-      m_CoreProcess.start();
+  auto dialogMode = isClient ? FingerprintDialogMode::Client : FingerprintDialogMode::Server;
+
+  FingerprintDialog fingerprintDialog(this, {sha1, sha256}, dialogMode);
+  connect(&fingerprintDialog, &FingerprintDialog::requestLocalPrintsDialog, this, &MainWindow::showMyFingerprint);
+
+  if (fingerprintDialog.exec() == QDialog::Accepted) {
+    db.addTrusted(sha256);
+    db.write(trustedFingerprintDb().toStdString());
+    if (isClient) {
+      m_checkedServers.removeAll(sha256Text);
+      m_coreProcess.start();
+    } else {
+      m_checkedClients.removeAll(sha256Text);
     }
-
-    messageBoxAlreadyShown = false;
   }
 }
 
@@ -806,48 +856,46 @@ void MainWindow::showEvent(QShowEvent *event)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-  if (m_Quitting) {
-    qDebug() << "skipping close event handle on quit";
+  if (m_appConfig.closeToTray() && event->spontaneous()) {
+    if (m_appConfig.showCloseReminder()) {
+      messages::showCloseReminder(this);
+      m_appConfig.setShowCloseReminder(false);
+    }
+    qDebug() << "hiding to tray";
+    hide();
+    event->ignore();
     return;
   }
 
-  if (!m_AppConfig.closeToTray()) {
-    qDebug() << "window will not hide to tray";
-    return;
+  if (m_saveOnExit) {
+    m_appConfig.setMainWindowPosition(pos());
+    m_appConfig.setMainWindowSize(size());
+    m_configScopes.save();
   }
-
-  if (m_AppConfig.showCloseReminder()) {
-    messages::showCloseReminder(this);
-    m_AppConfig.setShowCloseReminder(false);
-  }
-
-  m_ConfigScopes.save();
-  qDebug() << "window should hide to tray";
+  qDebug() << "quitting application";
+  event->accept();
+  QApplication::quit();
 }
 
 void MainWindow::showFirstConnectedMessage()
 {
-  if (m_AppConfig.startedBefore()) {
+  if (m_appConfig.startedBefore()) {
     return;
   }
 
-  m_AppConfig.setStartedBefore(true);
-  m_ConfigScopes.save();
+  m_appConfig.setStartedBefore(true);
+  m_configScopes.save();
 
-  const auto isServer = m_CoreProcess.mode() == CoreMode::Server;
-  messages::showFirstConnectedMessage(this, m_AppConfig.closeToTray(), m_AppConfig.enableService(), isServer);
-}
-
-void MainWindow::onCoreProcessSecureSocket(bool enabled)
-{
-  secureSocket(enabled);
+  const auto isServer = m_coreProcess.mode() == CoreMode::Server;
+  messages::showFirstConnectedMessage(this, m_appConfig.closeToTray(), m_appConfig.enableService(), isServer);
 }
 
 void MainWindow::updateStatus()
 {
-  const auto connection = m_CoreProcess.connectionState();
-  const auto process = m_CoreProcess.processState();
+  const auto connection = m_coreProcess.connectionState();
+  const auto process = m_coreProcess.processState();
 
+  updateSecurityIcon(false);
   switch (process) {
     using enum CoreProcessState;
 
@@ -872,7 +920,8 @@ void MainWindow::updateStatus()
       using enum CoreConnectionState;
 
     case Listening: {
-      if (m_CoreProcess.mode() == CoreMode::Server) {
+      if (m_coreProcess.mode() == CoreMode::Server) {
+        updateSecurityIcon(true);
         setStatus(tr("%1 is waiting for clients").arg(kAppName));
       }
 
@@ -884,11 +933,8 @@ void MainWindow::updateStatus()
       break;
 
     case Connected: {
-      if (m_SecureSocket) {
-        setStatus(tr("%1 is connected (with %2)").arg(kAppName, m_CoreProcess.secureSocketVersion()));
-      } else {
-        setStatus(tr("%1 is connected (without TLS encryption)").arg(kAppName));
-      }
+      updateSecurityIcon(true);
+      setStatus(tr("%1 is connected").arg(kAppName));
       break;
     }
 
@@ -900,14 +946,14 @@ void MainWindow::updateStatus()
   }
 }
 
-void MainWindow::onCoreProcessStateChanged(CoreProcessState state)
+void MainWindow::coreProcessStateChanged(CoreProcessState state)
 {
   updateStatus();
 
   if (state == CoreProcessState::Started) {
     qDebug() << "recording that core has started";
-    m_AppConfig.setStartedBefore(true);
-    m_ConfigScopes.save();
+    m_appConfig.setStartedBefore(true);
+    m_configScopes.save();
   }
 
   if (state == CoreProcessState::Started || state == CoreProcessState::Starting ||
@@ -916,6 +962,8 @@ void MainWindow::onCoreProcessStateChanged(CoreProcessState state)
     connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStopCore, &QAction::trigger, Qt::UniqueConnection);
 
     ui->btnToggleCore->setText(tr("&Stop"));
+    ui->btnToggleCore->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::ProcessStop));
+
     ui->btnApplySettings->setEnabled(true);
 
     m_actionStartCore->setEnabled(false);
@@ -926,6 +974,8 @@ void MainWindow::onCoreProcessStateChanged(CoreProcessState state)
     connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
 
     ui->btnToggleCore->setText(tr("&Start"));
+    ui->btnToggleCore->setIcon(QIcon::fromTheme(QStringLiteral("system-run")));
+
     ui->btnApplySettings->setEnabled(false);
 
     m_actionStartCore->setEnabled(true);
@@ -933,7 +983,7 @@ void MainWindow::onCoreProcessStateChanged(CoreProcessState state)
   }
 }
 
-void MainWindow::onCoreConnectionStateChanged(CoreConnectionState state)
+void MainWindow::coreConnectionStateChanged(CoreConnectionState state)
 {
   qDebug() << "core connection state changed: " << static_cast<int>(state);
 
@@ -947,26 +997,6 @@ void MainWindow::onCoreConnectionStateChanged(CoreConnectionState state)
   } else if (isVisible()) {
     showFirstConnectedMessage();
   }
-}
-
-void MainWindow::setVisible(bool visible)
-{
-  QMainWindow::setVisible(visible);
-  m_actionMinimize->setEnabled(visible);
-#ifndef Q_OS_MAC
-  m_actionRestore->setEnabled(!visible);
-#else
-  // dock hide only supported on lion :(
-  ProcessSerialNumber psn = {0, kCurrentProcess};
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-  GetCurrentProcess(&psn);
-#pragma GCC diagnostic pop
-  if (visible)
-    TransformProcessType(&psn, kProcessTransformToForegroundApplication);
-  else
-    TransformProcessType(&psn, kProcessTransformToBackgroundApplication);
-#endif
 }
 
 QString MainWindow::getIPAddresses() const
@@ -1001,29 +1031,17 @@ QString MainWindow::getIPAddresses() const
 
 void MainWindow::updateLocalFingerprint()
 {
-  bool fingerprintExists = false;
-  try {
-    fingerprintExists = TlsFingerprint::local().fileExists();
-  } catch (const std::exception &e) {
-    qDebug() << e.what();
-    qFatal() << "failed to check if fingerprint exists";
-  }
-
-  if (m_AppConfig.tlsEnabled() && fingerprintExists && ui->rbModeServer->isChecked()) {
-    ui->lblMyFingerprint->setVisible(true);
-  } else {
-    ui->lblMyFingerprint->setVisible(false);
-  }
+  m_btnFingerprint->setVisible(m_appConfig.tlsEnabled() && QFile::exists(localFingerprintDb()));
 }
 
 void MainWindow::autoAddScreen(const QString name)
 {
 
-  int r = m_ServerConfig.autoAddScreen(name);
+  int r = m_serverConfig.autoAddScreen(name);
   if (r != kAutoAddScreenOk) {
     switch (r) {
     case kAutoAddScreenManualServer:
-      showConfigureServer(tr("Please add the server (%1) to the grid.").arg(m_AppConfig.screenName()));
+      showConfigureServer(tr("Please add the server (%1) to the grid.").arg(m_appConfig.screenName()));
       break;
 
     case kAutoAddScreenManualClient:
@@ -1035,72 +1053,37 @@ void MainWindow::autoAddScreen(const QString name)
   }
 }
 
+void MainWindow::hide()
+{
+#ifdef Q_OS_MAC
+  macOSNativeHide();
+#else
+  QMainWindow::hide();
+#endif
+  m_actionRestore->setVisible(true);
+  m_actionMinimize->setVisible(false);
+}
+
 void MainWindow::showConfigureServer(const QString &message)
 {
-  ServerConfigDialog dialog(this, serverConfig(), m_AppConfig);
+  ServerConfigDialog dialog(this, serverConfig(), m_appConfig);
   dialog.message(message);
-  if ((dialog.exec() == QDialog::Accepted) && m_CoreProcess.isStarted()) {
-    m_CoreProcess.restart();
+  if ((dialog.exec() == QDialog::Accepted) && m_coreProcess.isStarted()) {
+    m_coreProcess.restart();
   }
 }
 
 void MainWindow::secureSocket(bool secureSocket)
 {
-  m_SecureSocket = secureSocket;
-  if (secureSocket) {
-    ui->m_pLabelPadlock->show();
-  } else {
-    ui->m_pLabelPadlock->hide();
-  }
+  m_secureSocket = secureSocket;
+  updateSecurityIcon(m_lblSecurityStatus->isVisible());
 }
 
 void MainWindow::updateScreenName()
 {
-  ui->lblComputerName->setText(tr("This computer's name: %1 "
-                                  R"((<a href="#" style="color: %2">change</a>))")
-                                   .arg(m_AppConfig.screenName(), kColorSecondary));
-  m_ServerConfig.updateServerName();
-}
-
-void MainWindow::enableServer(bool enable)
-{
-  QString serverStr = enable ? QStringLiteral("server enabled") : QStringLiteral("server disabled");
-  qDebug() << serverStr;
-  m_AppConfig.setServerGroupChecked(enable);
-  ui->rbModeServer->setChecked(enable);
-  ui->m_pWidgetServer->setEnabled(enable);
-  ui->m_pWidgetServerInput->setVisible(m_AppConfig.invertConnection());
-
-  if (enable) {
-    ui->btnToggleCore->setEnabled(true);
-    m_actionStartCore->setEnabled(true);
-    m_CoreProcess.setMode(CoreProcess::Mode::Server);
-
-    // The server can run without any clients configured, and this is actually
-    // what you'll want to do the first time since you'll be prompted when an
-    // unrecognized client tries to connect.
-    if (!m_AppConfig.startedBefore()) {
-      qDebug() << "auto-starting core server for first time";
-      m_CoreProcess.start();
-      messages::showFirstServerStartMessage(this);
-    }
-  }
-}
-
-void MainWindow::enableClient(bool enable)
-{
-  QString clientStr = enable ? QStringLiteral("client enabled") : QStringLiteral("client disabled");
-  qDebug() << clientStr;
-  m_AppConfig.setClientGroupChecked(enable);
-  ui->rbModeClient->setChecked(enable);
-  ui->m_pWidgetClientInput->setEnabled(enable);
-  ui->m_pWidgetClientInput->setVisible(!m_AppConfig.invertConnection());
-
-  if (enable) {
-    ui->btnToggleCore->setEnabled(true);
-    m_actionStartCore->setEnabled(true);
-    m_CoreProcess.setMode(CoreProcess::Mode::Client);
-  }
+  ui->lblComputerName->setText(m_appConfig.screenName());
+  ui->lineEditName->setText(m_appConfig.screenName());
+  m_serverConfig.updateServerName();
 }
 
 void MainWindow::showAndActivate()
@@ -1111,4 +1094,81 @@ void MainWindow::showAndActivate()
   showNormal();
   raise();
   activateWindow();
+  m_actionRestore->setVisible(false);
+  m_actionMinimize->setVisible(true);
+}
+
+void MainWindow::showHostNameEditor()
+{
+  ui->lineEditName->show();
+  ui->lblComputerName->hide();
+  ui->btnEditName->hide();
+  ui->lineEditName->setFocus();
+}
+
+void MainWindow::setHostName()
+{
+  ui->lineEditName->hide();
+  ui->lblComputerName->show();
+  ui->btnEditName->show();
+
+  QString text = ui->lineEditName->text();
+  bool existingScreen = serverConfig().screenExists(text) && text != m_appConfig.screenName();
+
+  if (!ui->lineEditName->hasAcceptableInput() || text.isEmpty() || existingScreen) {
+    blockSignals(true);
+    ui->lineEditName->setText(m_appConfig.screenName());
+    blockSignals(false);
+
+    const auto title = tr("Invalid Screen Name");
+    QString body;
+    if (existingScreen) {
+      body = tr("Screen name already exists");
+    } else {
+      body = tr("The name you have chosen is invalid.\n\n"
+                "Valid names:\n"
+                "• Use letters and numbers\n"
+                "• May also use _ or -\n"
+                "• Are between 1 and 255 characters");
+    }
+    QMessageBox::information(this, title, body);
+    return;
+  }
+
+  ui->lblComputerName->setText(ui->lineEditName->text());
+  m_appConfig.setScreenName(ui->lineEditName->text());
+  applyConfig();
+}
+
+QString MainWindow::getTlsPath()
+{
+  CoreTool coreTool;
+  return QStringLiteral("%1/%2").arg(coreTool.getProfileDir(), kSslDir);
+}
+
+QString MainWindow::localFingerprintDb()
+{
+  return QStringLiteral("%1/%2").arg(getTlsPath(), kFingerprintLocalFilename);
+}
+
+QString MainWindow::trustedFingerprintDb()
+{
+  const bool isClient = m_coreProcess.mode() == CoreMode::Client;
+  const auto trustFile = isClient ? kFingerprintTrustedServersFilename : kFingerprintTrustedClientsFilename;
+  return QStringLiteral("%1/%2").arg(getTlsPath(), trustFile);
+}
+
+bool MainWindow::regenerateLocalFingerprints()
+{
+  if (!QFile::exists(m_appConfig.tlsCertPath()) && !m_tlsUtility.generateCertificate()) {
+    return false;
+  }
+
+  TlsCertificate tls;
+  if (!tls.generateFingerprint(m_appConfig.tlsCertPath())) {
+    return false;
+  }
+
+  updateLocalFingerprint();
+  return true;
 }

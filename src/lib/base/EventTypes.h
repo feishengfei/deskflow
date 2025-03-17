@@ -1,18 +1,7 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2013-2016 Symless Ltd.
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2013 - 2016 Symless Ltd.
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
@@ -154,94 +143,6 @@ private:
   Event::Type m_inputShutdown;
   Event::Type m_outputShutdown;
   Event::Type m_inputFormatError;
-};
-
-class IpcClientEvents : public EventTypes
-{
-public:
-  IpcClientEvents() : m_connected(Event::kUnknown), m_messageReceived(Event::kUnknown)
-  {
-  }
-
-  //! @name accessors
-  //@{
-
-  //! Raised when the socket is connected.
-  Event::Type connected();
-
-  //! Raised when a message is received.
-  Event::Type messageReceived();
-
-  //@}
-
-private:
-  Event::Type m_connected;
-  Event::Type m_messageReceived;
-};
-
-class IpcClientProxyEvents : public EventTypes
-{
-public:
-  IpcClientProxyEvents() : m_messageReceived(Event::kUnknown), m_disconnected(Event::kUnknown)
-  {
-  }
-
-  //! @name accessors
-  //@{
-
-  //! Raised when the server receives a message from a client.
-  Event::Type messageReceived();
-
-  //! Raised when the client disconnects from the server.
-  Event::Type disconnected();
-
-  //@}
-
-private:
-  Event::Type m_messageReceived;
-  Event::Type m_disconnected;
-};
-
-class IpcServerEvents : public EventTypes
-{
-public:
-  IpcServerEvents() : m_clientConnected(Event::kUnknown), m_messageReceived(Event::kUnknown)
-  {
-  }
-
-  //! @name accessors
-  //@{
-
-  //! Raised when we have created the client proxy.
-  Event::Type clientConnected();
-
-  //! Raised when a message is received through a client proxy.
-  Event::Type messageReceived();
-
-  //@}
-
-private:
-  Event::Type m_clientConnected;
-  Event::Type m_messageReceived;
-};
-
-class IpcServerProxyEvents : public EventTypes
-{
-public:
-  IpcServerProxyEvents() : m_messageReceived(Event::kUnknown)
-  {
-  }
-
-  //! @name accessors
-  //@{
-
-  //! Raised when the client receives a message from the server.
-  Event::Type messageReceived();
-
-  //@}
-
-private:
-  Event::Type m_messageReceived;
 };
 
 class IDataSocketEvents : public EventTypes

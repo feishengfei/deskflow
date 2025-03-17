@@ -1,19 +1,9 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2025 Chris Rizzitello <sithlord48@gmail.com>
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
@@ -23,6 +13,8 @@
 #include "gui/config/AppConfig.h"
 
 #include <QDialog>
+
+class QItemSelection;
 
 namespace Ui {
 class ServerConfigDialog;
@@ -46,23 +38,49 @@ public slots:
   }
 
 protected slots:
-  void on_m_pButtonNewHotkey_clicked();
-  void on_m_pListHotkeys_itemSelectionChanged();
-  void on_m_pButtonEditHotkey_clicked();
-  void on_m_pButtonRemoveHotkey_clicked();
-
-  void on_m_pButtonNewAction_clicked();
-  void on_m_pListActions_itemSelectionChanged();
-  void on_m_pButtonEditAction_clicked();
-  void on_m_pButtonRemoveAction_clicked();
-  void on_m_pCheckBoxEnableClipboard_stateChanged(int state);
-  void on_m_pButtonAddComputer_clicked();
   void onScreenRemoved();
-  void on_m_pCheckBoxUseExternalConfig_toggled(bool checked = false);
-  bool on_m_pButtonBrowseConfigFile_clicked();
 
 protected:
+  void addClient();
   bool addComputer(const QString &clientName, bool doSilent);
+
+  void addHotkey();
+  void editHotkey();
+  void removeHotkey();
+  void listHotkeysSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected);
+
+  void addAction();
+  void editAction();
+  void removeAction();
+  void listActionsSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected);
+
+  void toggleSwitchDoubleTap(bool enable);
+  void setSwitchDoubleTap(int within);
+
+  void toggleSwitchDelay(bool enable);
+  void setSwitchDelay(int delay);
+
+  void toggleLockToScreen(bool disabled);
+  void toggleWin32Foreground(bool enabled);
+
+  void toggleClipboard(bool enabled);
+  void setClipboardLimit(int limit);
+
+  void toggleHeartbeat(bool enabled);
+  void setHeartbeat(int rate);
+
+  void toggleRelativeMouseMoves(bool enabled);
+  void toggleProtocol();
+
+  void setSwitchCornerSize(int size);
+  void toggleCornerBottomLeft(bool enable);
+  void toggleCornerTopLeft(bool enable);
+  void toggleCornerBottomRight(bool enable);
+  void toggleCornerTopRight(bool enable);
+
+  void toggleExternalConfig(bool enable = false);
+  bool browseConfigFile();
+
   ServerConfig &serverConfig()
   {
     return m_ServerConfig;

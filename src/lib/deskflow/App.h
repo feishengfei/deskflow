@@ -1,29 +1,16 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2002 Chris Schoeneman
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2025 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2002 Chris Schoeneman
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
 
 #include "base/EventQueue.h"
 #include "base/Log.h"
-#include "base/String.h"
 #include "common/common.h"
 #include "deskflow/IApp.h"
-#include "ipc/IpcClient.h"
 
 #if SYSAPI_WIN32
 #include "deskflow/win32/AppUtilWindows.h"
@@ -33,17 +20,14 @@
 
 #include <stdexcept>
 
-class IArchTaskBarReceiver;
-class BufferedLogOutputter;
-class ILogOutputter;
-class FileLogOutputter;
 namespace deskflow {
 class Screen;
 }
+
+class ILogOutputter;
+class FileLogOutputter;
 class IEventQueue;
 class SocketMultiplexer;
-
-typedef IArchTaskBarReceiver *(*CreateTaskBarReceiverFunc)(const BufferedLogOutputter *, IEventQueue *events);
 
 class App : public IApp
 {
@@ -56,7 +40,7 @@ public:
     }
   };
 
-  App(IEventQueue *events, CreateTaskBarReceiverFunc createTaskBarReceiver, deskflow::ArgsBase *args);
+  App(IEventQueue *events, deskflow::ArgsBase *args);
   App(App const &) = delete;
   App(App &&) = delete;
   virtual ~App();
@@ -67,7 +51,7 @@ public:
   virtual void help() = 0;
   virtual void parseArgs(int argc, const char *const *argv) = 0;
   virtual void loadConfig() = 0;
-  virtual bool loadConfig(const String &pathname) = 0;
+  virtual bool loadConfig(const std::string &pathname) = 0;
   virtual const char *daemonInfo() const = 0;
   virtual std::string configSection() const = 0;
 
@@ -111,11 +95,6 @@ public:
     m_socketMultiplexer = sm;
   }
 
-  virtual IArchTaskBarReceiver *taskBarReceiver() const
-  {
-    return m_taskBarReceiver;
-  }
-
   SocketMultiplexer *getSocketMultiplexer() const
   {
     return m_socketMultiplexer;
@@ -129,15 +108,9 @@ public:
 
   void (*m_bye)(int);
 
-private:
-  void handleIpcMessage(const Event &, void *);
-
 protected:
-  void initIpcClient();
-  void cleanupIpcClient();
   void runEventsLoop(void *);
 
-  IArchTaskBarReceiver *m_taskBarReceiver;
   bool m_suspended;
   IEventQueue *m_events;
 
@@ -145,9 +118,7 @@ private:
   deskflow::ArgsBase *m_args;
   static App *s_instance;
   FileLogOutputter *m_fileLog;
-  CreateTaskBarReceiverFunc m_createTaskBarReceiver;
   ARCH_APP_UTIL m_appUtil;
-  IpcClient *m_ipcClient;
   SocketMultiplexer *m_socketMultiplexer;
 };
 
@@ -159,13 +130,13 @@ public:
 
   // IApp overrides
   virtual int standardStartup(int argc, char **argv) override;
-  virtual int runInner(int argc, char **argv, ILogOutputter *outputter, StartupFunc startup) override;
+  virtual int runInner(int argc, char **argv, StartupFunc startup) override;
   virtual void startNode() override;
   virtual int mainLoop() override;
   virtual int foregroundStartup(int argc, char **argv) override;
   virtual deskflow::Screen *createScreen() override;
   virtual void loadConfig() override;
-  virtual bool loadConfig(const String &pathname) override;
+  virtual bool loadConfig(const std::string &pathname) override;
   virtual const char *daemonInfo() const override;
   virtual const char *daemonName() const override;
   virtual void parseArgs(int argc, const char *const *argv) override;
@@ -202,7 +173,6 @@ private:
   "  -1, --no-restart         do not try to restart on failure.\n"                                                     \
   "*     --restart            restart the server automatically if it fails.\n"                                         \
   "  -l  --log <file>         write log messages to file.\n"                                                           \
-  "      --no-tray            disable the system tray icon.\n"                                                         \
   "      --enable-drag-drop   enable file drag & drop.\n"                                                              \
   "      --enable-crypto      enable TLS encryption.\n"                                                                \
   "      --tls-cert           specify the path to the TLS certificate file.\n"
@@ -228,16 +198,14 @@ private:
 #elif SYSAPI_WIN32
 
 // windows args
-#define HELP_SYS_ARGS " [--service <action>] [--relaunch] [--exit-pause]"
+#define HELP_SYS_ARGS " [--service <action>] [--relaunch]"
 #define HELP_SYS_INFO                                                                                                  \
   "      --service <action>   manage the windows service, valid options "                                              \
   "are:\n"                                                                                                             \
   "                             install/uninstall/start/stop\n"                                                        \
   "      --relaunch           persistently relaunches process in current "                                             \
   "user \n"                                                                                                            \
-  "                             session (useful for vista and upward).\n"                                              \
-  "      --exit-pause         wait for key press on exit, can be useful for\n"                                         \
-  "                             reading error messages that occur on exit.\n"
+  "                             session (useful for vista and upward).\n"
 #endif
 
 #if !defined(WINAPI_LIBEI) && WINAPI_XWINDOWS

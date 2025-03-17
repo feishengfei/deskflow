@@ -1,28 +1,16 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2002 Chris Schoeneman
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2002 Chris Schoeneman
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "arch/win32/ArchDaemonWindows.h"
+
 #include "arch/Arch.h"
 #include "arch/win32/ArchMiscWindows.h"
 #include "arch/win32/XArchWindows.h"
-#include "common/stdvector.h"
-
-#include <sstream>
+#include "base/Log.h"
 
 //
 // ArchDaemonWindows
@@ -72,6 +60,8 @@ void ArchDaemonWindows::installDaemon(
     const char *name, const char *description, const char *pathname, const char *commandLine, const char *dependencies
 )
 {
+  LOG_DEBUG("installing windows service: %s", name);
+
   // open service manager
   SC_HANDLE mgr = OpenSCManager(NULL, NULL, GENERIC_WRITE);
   if (mgr == NULL) {
@@ -138,6 +128,8 @@ void ArchDaemonWindows::installDaemon(
 
 void ArchDaemonWindows::uninstallDaemon(const char *name)
 {
+  LOG_DEBUG("uninstalling windows service: %s", name);
+
   // remove parameters for this service.  ignore failures.
   HKEY key = openNTServicesKey();
   key = ArchMiscWindows::openKey(key, name);
@@ -176,9 +168,10 @@ void ArchDaemonWindows::uninstallDaemon(const char *name)
   CloseServiceHandle(service);
   CloseServiceHandle(mgr);
 
-  // give windows a chance to remove the service before
-  // we check if it still exists.
-  ARCH->sleep(1);
+  // give windows a chance to remove the service before we check if it still exists.
+  // 100ms should be plenty of time.
+  LOG_DEBUG("waiting for service to be removed");
+  ARCH->sleep(0.1);
 
   // handle failure.  ignore error if service isn't installed anymore.
   if (!okay && isDaemonInstalled(name)) {
@@ -614,16 +607,13 @@ void ArchDaemonWindows::installDaemon()
 {
   // install default daemon if not already installed.
   if (!isDaemonInstalled(DEFAULT_DAEMON_NAME)) {
-    char path[MAX_PATH];
-    GetModuleFileName(ArchMiscWindows::instanceWin32(), path, MAX_PATH);
+    char binPath[MAX_PATH];
+    GetModuleFileName(ArchMiscWindows::instanceWin32(), binPath, MAX_PATH);
 
     // wrap in quotes so a malicious user can't start \Program.exe as admin.
-    std::stringstream ss;
-    ss << '"';
-    ss << path;
-    ss << '"';
+    const auto command = "\"" + std::string(binPath) + "\"";
 
-    installDaemon(DEFAULT_DAEMON_NAME, DEFAULT_DAEMON_INFO, ss.str().c_str(), "", "");
+    installDaemon(DEFAULT_DAEMON_NAME, DEFAULT_DAEMON_INFO, command.c_str(), "", "");
   }
 
   start(DEFAULT_DAEMON_NAME);

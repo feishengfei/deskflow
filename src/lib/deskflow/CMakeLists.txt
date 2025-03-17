@@ -1,19 +1,7 @@
-# Deskflow -- mouse and keyboard sharing utility
-# Copyright (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
-# Copyright (C) 2012-2024 Symless Ltd.
-# Copyright (C) 2009-2012 Nick Bolton
-#
-# This package is free software; you can redistribute it and/or
-# modify it under the terms of the GNU General Public License
-# found in the file LICENSE that should have accompanied this file.
-#
-# This package is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# SPDX-FileCopyrightText: 2024 Chris Rizzitello <sithlord48@gmail.com>
+# SPDX-FileCopyrightText: 2012 - 2025 Symless Ltd
+# SPDX-FileCopyrightText: 2009 - 2012 Nick Bolton
+# SPDX-License-Identifier: MIT
 
 find_package(CLI11 QUIET)
 if(CLI11_FOUND)
@@ -79,7 +67,7 @@ elseif(UNIX)
   )
 endif()
 
-add_library(${lib_name} STATIC  ${PLATFORM_CODE}
+add_library(${lib_name} STATIC ${PLATFORM_CODE}
   App.cpp
   App.h
   AppUtil.cpp
@@ -94,8 +82,6 @@ add_library(${lib_name} STATIC  ${PLATFORM_CODE}
   ClientApp.h
   ClientArgs.cpp
   ClientArgs.h
-  ClientTaskBarReceiver.cpp
-  ClientTaskBarReceiver.h
   clipboard_types.h
   Clipboard.cpp
   Clipboard.h
@@ -149,8 +135,6 @@ add_library(${lib_name} STATIC  ${PLATFORM_CODE}
   ServerApp.h
   ServerArgs.cpp
   ServerArgs.h
-  ServerTaskBarReceiver.cpp
-  ServerTaskBarReceiver.h
   StreamChunker.cpp
   StreamChunker.h
   XDeskflow.cpp
@@ -159,8 +143,11 @@ add_library(${lib_name} STATIC  ${PLATFORM_CODE}
   XScreen.h
   languages/LanguageManager.cpp
   languages/LanguageManager.h
+  ipc/DaemonIpcServer.cpp
+  ipc/DaemonIpcServer.h
 )
 
+target_link_libraries(${lib_name} PRIVATE Qt6::Core Qt6::Network)
 
 if(WIN32)
     target_compile_definitions(${lib_name} PUBLIC HAVE_WINTOAST)
@@ -177,9 +164,9 @@ target_include_directories(
 if(UNIX)
   target_link_libraries(
     ${lib_name}
+    PRIVATE
     arch
     client
-    ipc
     net
     base
     platform
@@ -190,12 +177,13 @@ if(UNIX)
   )
 
   if(NOT APPLE)
-    target_link_libraries(${lib_name} pugixml)
+    target_link_libraries(${lib_name} PRIVATE pugixml)
 
     find_package(PkgConfig)
     if(PKG_CONFIG_FOUND)
-      target_link_libraries(${lib_name} PkgConfig::lib_glib
-                            PkgConfig::lib_gdkpixbuf PkgConfig::lib_notify)
+      target_link_libraries(${lib_name} 
+      PRIVATE
+      PkgConfig::lib_glib PkgConfig::lib_gdkpixbuf PkgConfig::lib_notify)
     endif()
   endif()
 endif()

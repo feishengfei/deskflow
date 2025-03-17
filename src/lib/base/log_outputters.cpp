@@ -1,24 +1,15 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2002 Chris Schoeneman
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2025 Deskflow Developers
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2002 Chris Schoeneman
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "base/log_outputters.h"
 #include "arch/Arch.h"
 #include "base/Path.h"
+#include "base/String.h"
 #include "base/TMethodJob.h"
 
 #include <fstream>
@@ -142,10 +133,10 @@ SystemLogger::SystemLogger(const char *title, bool blockConsole) : m_stop(NULL)
 {
   // redirect log messages
   if (blockConsole) {
-    m_stop = new StopLogOutputter;
+    m_stop = new StopLogOutputter; // NOSONAR - Adopted by `Log`
     CLOG->insert(m_stop);
   }
-  m_syslog = new SystemLogOutputter;
+  m_syslog = new SystemLogOutputter; // NOSONAR - Adopted by `Log`
   m_syslog->open(title);
   CLOG->insert(m_syslog);
 }
@@ -158,55 +149,6 @@ SystemLogger::~SystemLogger()
     CLOG->remove(m_stop);
     delete m_stop;
   }
-}
-
-//
-// BufferedLogOutputter
-//
-
-BufferedLogOutputter::BufferedLogOutputter(UInt32 maxBufferSize) : m_maxBufferSize(maxBufferSize)
-{
-  // do nothing
-}
-
-BufferedLogOutputter::~BufferedLogOutputter()
-{
-  // do nothing
-}
-
-BufferedLogOutputter::const_iterator BufferedLogOutputter::begin() const
-{
-  return m_buffer.begin();
-}
-
-BufferedLogOutputter::const_iterator BufferedLogOutputter::end() const
-{
-  return m_buffer.end();
-}
-
-void BufferedLogOutputter::open(const char *)
-{
-  // do nothing
-}
-
-void BufferedLogOutputter::close()
-{
-  // remove all elements from the buffer
-  m_buffer.clear();
-}
-
-void BufferedLogOutputter::show(bool)
-{
-  // do nothing
-}
-
-bool BufferedLogOutputter::write(ELevel, const char *message)
-{
-  while (m_buffer.size() >= m_maxBufferSize) {
-    m_buffer.pop_front();
-  }
-  m_buffer.push_back(String(message));
-  return true;
 }
 
 //
@@ -246,7 +188,7 @@ bool FileLogOutputter::write(ELevel level, const char *message)
   m_handle.close();
 
   if (moveFile) {
-    String oldLogFilename = deskflow::string::sprintf("%s.1", m_fileName.c_str());
+    std::string oldLogFilename = deskflow::string::sprintf("%s.1", m_fileName.c_str());
     remove(oldLogFilename.c_str());
     rename(m_fileName.c_str(), oldLogFilename.c_str());
   }
