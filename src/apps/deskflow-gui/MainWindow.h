@@ -1,20 +1,9 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2024 Chris Rizzitello <sithord48@gmail.com>
+ * SPDX-FileCopyrightText: (C) 2012 - 2024 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
@@ -22,14 +11,13 @@
 #include <QMainWindow>
 #include <QMutex>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSystemTrayIcon>
 #include <QThread>
 
 #include "ServerConfig.h"
-#include "TrayIcon.h"
 #include "VersionChecker.h"
-#include "common/ipc.h"
 #include "gui/config/AppConfig.h"
 #include "gui/config/ConfigScopes.h"
 #include "gui/config/ServerConfigDialogState.h"
@@ -39,24 +27,34 @@
 #include "gui/core/WaylandWarnings.h"
 #include "gui/tls/TlsUtility.h"
 
+#ifdef Q_OS_MAC
+#include "gui/OSXHelpers.h"
+#endif
+
 class QAction;
 class QMenu;
+class QLabel;
 class QLineEdit;
 class QGroupBox;
 class QPushButton;
 class QTextEdit;
 class QComboBox;
 class QTabWidget;
+class QToolButton;
 class QCheckBox;
 class QRadioButton;
 class QMessageBox;
 class QAbstractButton;
+class QLocalServer;
 
 class DeskflowApplication;
-class SetupWizard;
 
 namespace Ui {
 class MainWindow;
+}
+
+namespace deskflow::gui::ipc {
+class DaemonIpcClient;
 }
 
 class MainWindow : public QMainWindow
@@ -67,7 +65,6 @@ class MainWindow : public QMainWindow
   Q_OBJECT
 
   friend class DeskflowApplication;
-  friend class SetupWizard;
   friend class SettingsDialog;
 
 public:
@@ -81,48 +78,42 @@ public:
   explicit MainWindow(deskflow::gui::ConfigScopes &configScopes, AppConfig &appConfig);
   ~MainWindow() override;
 
-  void setVisible(bool visible) override;
   CoreMode coreMode() const
   {
-    return m_CoreProcess.mode();
+    return m_coreProcess.mode();
   }
   QString address() const;
   void open();
   ServerConfig &serverConfig()
   {
-    return m_ServerConfig;
+    return m_serverConfig;
   }
   void autoAddScreen(const QString name);
+
+  void hide();
 
 signals:
   void shown();
 
-public slots:
-  void onAppAboutToQuit();
-
-private slots:
+private:
   void toggleLogVisible(bool visible);
-  //
-  // Manual slots
-  //
-  void onShown();
-  void onConfigScopesSaving();
-  void onAppConfigTlsChanged();
-  void onAppConfigScreenNameChanged();
-  void onAppConfigInvertConnection();
-  void onCoreProcessStarting();
-  void onCoreProcessError(CoreProcess::Error error);
-  void onCoreConnectionStateChanged(CoreProcess::ConnectionState state);
-  void onCoreProcessStateChanged(CoreProcess::ProcessState state);
-  void onCoreProcessSecureSocket(bool enabled);
-  void onVersionCheckerUpdateFound(const QString &version);
-  void onTrayIconActivated(QSystemTrayIcon::ActivationReason reason);
-  void onWindowSaveTimerTimeout();
-  void onServerConnectionConfigureClient(const QString &clientName);
+
+  void firstShown();
+
+  void configScopesSaving();
+  void appConfigTlsChanged();
+  void coreProcessStarting();
+  void coreProcessError(CoreProcess::Error error);
+  void coreConnectionStateChanged(CoreProcess::ConnectionState state);
+  void coreProcessStateChanged(CoreProcess::ProcessState state);
+  void versionCheckerUpdateFound(const QString &version);
+  void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
+  void serverConnectionConfigureClient(const QString &clientName);
 
   void clearSettings();
   void openAboutDialog();
   void openHelpUrl() const;
+  void openGetNewVersionUrl() const;
   void openSettings();
   void startCore();
   void stopCore();
@@ -132,30 +123,28 @@ private slots:
   void resetCore();
 
   void showMyFingerprint();
-  void setModeServer();
-  void setModeClient();
+  void updateSecurityIcon(bool visible);
 
-private:
+  void coreModeToggled();
+  void updateModeControls(bool serverMode);
+
   std::unique_ptr<Ui::MainWindow> ui;
 
   void updateSize();
   AppConfig &appConfig()
   {
-    return m_AppConfig;
+    return m_appConfig;
   }
   AppConfig const &appConfig() const
   {
-    return m_AppConfig;
+    return m_appConfig;
   }
   void createMenuBar();
-  void createStatusBar();
-  void createTrayIcon();
+  void setupTrayIcon();
   void applyConfig();
-  void applyCloseToTray() const;
   void setIcon();
   bool checkForApp(int which, QString &app);
   void setStatus(const QString &status);
-  void sendIpcMessage(IpcMessageType type, const char *buffer, bool showErrors);
   void updateFromLogLine(const QString &line);
   QString getIPAddresses() const;
   void enableServer(bool enable);
@@ -176,40 +165,65 @@ private:
   QString configFilename();
   void showConfigureServer(const QString &message);
   void restoreWindow();
-  void saveWindow();
   void setupControls();
-  void resizeEvent(QResizeEvent *event) override;
-  void moveEvent(QMoveEvent *event) override;
   void showFirstConnectedMessage();
   void updateStatus();
   void showAndActivate();
+  void showHostNameEditor();
+  void setHostName();
 
-  VersionChecker m_VersionChecker;
-  deskflow::gui::TrayIcon m_TrayIcon;
-  QAbstractButton *m_pCancelButton = nullptr;
-  bool m_SecureSocket = false;
-  bool m_SaveWindow = false;
-  bool m_Quitting = false;
-  deskflow::gui::config::ServerConfigDialogState m_ServerConfigDialogState;
-  bool m_SaveOnExit = true;
-  deskflow::gui::core::WaylandWarnings m_WaylandWarnings;
+  QString getTlsPath();
 
-  deskflow::gui::ConfigScopes &m_ConfigScopes;
-  AppConfig &m_AppConfig;
-  ServerConfig m_ServerConfig;
-  deskflow::gui::CoreProcess m_CoreProcess;
-  deskflow::gui::ServerConnection m_ServerConnection;
-  deskflow::gui::ClientConnection m_ClientConnection;
-  deskflow::gui::TlsUtility m_TlsUtility;
-  QTimer m_WindowSaveTimer;
+  /**
+   * @brief localFingerprintDb
+   * @return The path to the local fingerprint file
+   */
+  QString localFingerprintDb();
+
+  /**
+   * @brief trustedFingerprintDb get the fingerprintDb for the trusted clients or trusted servers.
+   * @return The path to the trusted fingerprint file
+   */
+  QString trustedFingerprintDb();
+
+  // Generate prints if they are missing
+  // Returns true if successful
+  bool regenerateLocalFingerprints();
+
+  inline static const auto m_guiSocketName = QStringLiteral("deskflow-gui");
+  inline static const auto m_nameRegEx = QRegularExpression(QStringLiteral("^[\\w\\-_\\.]{0,255}$"));
+
+  VersionChecker m_versionChecker;
+  bool m_secureSocket = false;
+  deskflow::gui::config::ServerConfigDialogState m_serverConfigDialogState;
+  bool m_saveOnExit = true;
+  deskflow::gui::core::WaylandWarnings m_waylandWarnings;
+  deskflow::gui::ConfigScopes &m_configScopes;
+  AppConfig &m_appConfig;
+  ServerConfig m_serverConfig;
+  deskflow::gui::CoreProcess m_coreProcess;
+  deskflow::gui::ServerConnection m_serverConnection;
+  deskflow::gui::ClientConnection m_clientConnection;
+  deskflow::gui::TlsUtility m_tlsUtility;
   QSize m_expandedSize = QSize();
+  QStringList m_checkedClients;
+  QStringList m_checkedServers;
+  QSystemTrayIcon *m_trayIcon = nullptr;
+  QLocalServer *m_guiDupeChecker = nullptr;
+  deskflow::gui::ipc::DaemonIpcClient *m_daemonIpcClient = nullptr;
+
+  QLabel *m_lblSecurityStatus = nullptr;
+  QLabel *m_lblStatus = nullptr;
+  QToolButton *m_btnFingerprint = nullptr;
+  QPushButton *m_btnUpdate = nullptr;
 
   // Window Actions
   QAction *m_actionAbout = nullptr;
   QAction *m_actionClearSettings = nullptr;
-  QAction *m_actionHelp = nullptr;
+  QAction *m_actionReportBug = nullptr;
   QAction *m_actionMinimize = nullptr;
   QAction *m_actionQuit = nullptr;
+  QAction *m_actionTrayQuit = nullptr;
   QAction *m_actionRestore = nullptr;
   QAction *m_actionSave = nullptr;
   QAction *m_actionSettings = nullptr;

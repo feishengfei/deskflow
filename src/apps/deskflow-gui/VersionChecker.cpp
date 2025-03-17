@@ -1,18 +1,7 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012 Symless Ltd.
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 Symless Ltd.
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "VersionChecker.h"
@@ -58,7 +47,7 @@ void VersionChecker::replyFinished(QNetworkReply *reply)
     return;
   }
 
-  qInfo("version check server success, http status: %d", httpStatus);
+  qDebug("version check server success, http status: %d", httpStatus);
 
   const auto newestVersion = QString(reply->readAll());
   qDebug("version check response: %s", qPrintable(newestVersion));
@@ -85,7 +74,7 @@ int VersionChecker::getStageVersion(QString stage)
 
   if (stage.isEmpty() || stage == stableName) {
     return stableValue;
-  } else if (stage.toLower().startsWith(rcName)) {
+  } else if (stage.startsWith(rcName, Qt::CaseInsensitive)) {
     static QRegularExpression re("\\d*", QRegularExpression::CaseInsensitiveOption);
     auto match = re.match(stage);
     if (match.hasMatch()) {

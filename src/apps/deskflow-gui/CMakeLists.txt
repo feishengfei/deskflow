@@ -1,17 +1,6 @@
-# Deskflow -- mouse and keyboard sharing utility
-# Copyright (C) 2024 Symless Ltd.
-#
-# This package is free software; you can redistribute it and/or
-# modify it under the terms of the GNU General Public License
-# found in the file LICENSE that should have accompanied this file.
-#
-# This package is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# SPDX-FileCopyrightText: 2024 - 2025 Chris Rizzitello <sithlord48@gmail.com>
+# SPDX-FileCopyrightText: 2024 Symless Ltd
+# SPDX-License-Identifier: MIT
 
 if(APPLE)
   set(target Deskflow)
@@ -19,43 +8,102 @@ else()
   set(target deskflow)
 endif()
 
-set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
-set(CMAKE_AUTOUIC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-file(
-  GLOB
-  sources
-  ../res/deskflow.qrc
-  *.cpp
-  *.h
-  dialogs/*.h
-  dialogs/*.cpp
-  validators/*
-  widgets/*)
-file(GLOB ui_files *.ui dialogs/*.ui)
-
 if(WIN32)
-  set(platform_extra deskflow.rc ${PROJECT_BINARY_DIR}/src/version.rc)
+  set(EXE_DESCRIPTION "${CMAKE_PROJECT_PROPER_NAME} GUI configuration tool")
+  set(EXE_ICON "IDI_ICON1 ICON DISCARDABLE \"${CMAKE_SOURCE_DIR}/src/apps/res/deskflow.ico\" ")
+  configure_file(${CMAKE_SOURCE_DIR}/src/apps/res/windows.rc.in deskflow.rc)
+  set(platform_extra deskflow.rc)
 elseif(APPLE)
-  set(platform_extra Deskflow.icns ${PROJECT_SOURCE_DIR}/LICENSE ${PROJECT_SOURCE_DIR}/LICENSE_EXCEPTION)
+  #setup our bundle plist file
+  set(BUNDLE_EXECUTABLE_NAME "${target}")
+  set(BUNDLE_BUNDLE_NAME "${target}")
+  set(BUNDLE_DISPLAY_NAME "${target}")
+  set(BUNDLE_GUI_IDENTIFIER "org.deskflow.deskflow")
+  set(BUNDLE_ICON_FILE ${target}.icns)
+  set(BUNDLE_INFO_STRING "${CMAKE_PROJECT_DESCRIPTION}")
+  set(BUNDLE_COPYRIGHT "${CMAKE_PROJECT_COPYRIGHT}")
+
+  configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/../res/deskflow.plist.in
+    ${CMAKE_CURRENT_BINARY_DIR}/deskflow.plist
+    @ONLY
+  )
+
+  file(COPY_FILE
+    ${PROJECT_SOURCE_DIR}/LICENSES/LicenseRef-OpenSSL-Exception.txt
+    ${CMAKE_CURRENT_BINARY_DIR}/LICENSE_EXCEPTION
+    ONLY_IF_DIFFERENT
+  )
+
+  set(platform_extra ../res/Deskflow.icns ${CMAKE_SOURCE_DIR}/LICENSE ${CMAKE_CURRENT_BINARY_DIR}/LICENSE_EXCEPTION)
   set_source_files_properties(${platform_extra} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 endif()
 
-# gui library autogen headers:
-# qt doesn't seem to auto include the autogen headers for libraries.
-include_directories(${PROJECT_BINARY_DIR}/src/lib/gui/gui_autogen/include)
-
-# generated includes
-include_directories(${PROJECT_BINARY_DIR}/config)
-
-add_executable(${target} WIN32 MACOSX_BUNDLE ${sources} ${ui_files} ${platform_extra})
+add_executable(${target} WIN32 MACOSX_BUNDLE
+  ${platform_extra}
+  ../res/deskflow.qrc
+  Action.cpp
+  Action.h
+  DataDownloader.cpp
+  DataDownloader.h
+  Hotkey.cpp
+  Hotkey.h
+  KeySequence.cpp
+  KeySequence.h
+  main.cpp
+  MainWindow.cpp
+  MainWindow.h
+  MainWindow.ui
+  ProcessorArch.h
+  QUtility.cpp
+  QUtility.h
+  ScreenSetupModel.cpp
+  ScreenSetupModel.h
+  ServerConfig.cpp
+  ServerConfig.h
+  VersionChecker.cpp
+  VersionChecker.h
+  dialogs/AboutDialog.cpp
+  dialogs/AboutDialog.h
+  dialogs/AboutDialog.ui
+  dialogs/ActionDialog.cpp
+  dialogs/ActionDialog.h
+  dialogs/ActionDialog.ui
+  dialogs/AddClientDialog.cpp
+  dialogs/AddClientDialog.h
+  dialogs/AddClientDialog.ui
+  dialogs/FingerprintDialog.h
+  dialogs/FingerprintDialog.cpp
+  dialogs/HotkeyDialog.cpp
+  dialogs/HotkeyDialog.h
+  dialogs/HotkeyDialog.ui
+  dialogs/ScreenSettingsDialog.cpp
+  dialogs/ScreenSettingsDialog.h
+  dialogs/ScreenSettingsDialog.ui
+  dialogs/ServerConfigDialog.cpp
+  dialogs/ServerConfigDialog.h
+  dialogs/ServerConfigDialog.ui
+  dialogs/SettingsDialog.cpp
+  dialogs/SettingsDialog.h
+  dialogs/SettingsDialog.ui
+  widgets/FingerprintPreview.h
+  widgets/FingerprintPreview.cpp
+  widgets/KeySequenceWidget.cpp
+  widgets/KeySequenceWidget.h
+  widgets/NewScreenWidget.h
+  widgets/NewScreenWidget.cpp
+  widgets/ScreenSetupView.cpp
+  widgets/ScreenSetupView.h
+  widgets/TrashScreenWidget.cpp
+  widgets/TrashScreenWidget.h
+)
 
 target_link_libraries(
   ${target}
-  ${DESKFLOW_GUI_HOOK_LIB}
   gui
+  common
   Qt6::Core
   Qt6::Widgets
   Qt6::Network)
@@ -76,33 +124,15 @@ if(WIN32)
       ".*system32.*"
     RUNTIME DESTINATION .
   )
-  find_program(DEPLOYQT windeployqt6)
+
   add_custom_command(
     TARGET ${target} POST_BUILD
-      COMMAND ${CMAKE_COMMAND} -E remove_directory ${CMAKE_BINARY_DIR}/qtDeploy
-      COMMAND ${DEPLOYQT} --no-compiler-runtime --no-system-d3d-compiler --no-quick-import -network --dir ${CMAKE_BINARY_DIR}/qtDeploy $<TARGET_FILE:${target}>
-  )
-  install(
-    DIRECTORY ${CMAKE_BINARY_DIR}/qtDeploy/
-    DESTINATION .
-    FILES_MATCHING PATTERN "*.*"
+      COMMAND ${DEPLOYQT} --no-compiler-runtime --no-system-d3d-compiler --no-quick-import -network $<TARGET_FILE:${target}>
   )
 elseif(APPLE)
   set_target_properties(${target} PROPERTIES
-    MACOSX_BUNDLE_BUNDLE_NAME "Deskflow"
-    MACOSX_BUNDLE_DISPLAY_NAME "Deskflow"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "org.deskflow.deskflow"
-    MACOSX_BUNDLE_ICON_FILE Deskflow.icns
-    MACOSX_BUNDLE_INFO_STRING "${CMAKE_PROJECT_DESCRIPTION}"
-    MACOSX_BUNDLE_COPYRIGHT "© 2024 Deskflow Developers"
-    MACOSX_BUNDLE_BUNDLE_VERSION ${CMAKE_PROJECT_VERSION}
-    MACOSX_BUNDLE_LONG_VERSION_STRING ${CMAKE_PROJECT_VERSION}
-    MACOSX_BUNDLE_SHORT_VERSION_STRING ${CMAKE_PROJECT_VERSION}
-  )
-  find_program(MACDEPLOYQT_BIN macdeployqt6)
-  add_custom_command(
-    TARGET ${target} POST_BUILD
-    COMMAND ${MACDEPLOYQT_BIN} "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${target}.app"
+    INSTALL_RPATH "@loader_path/../Libraries;@loader_path/../Frameworks"
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/deskflow.plist"
   )
   install(TARGETS ${target} BUNDLE DESTINATION .)
 else()

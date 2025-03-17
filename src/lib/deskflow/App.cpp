@@ -1,54 +1,31 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012 Symless Ltd.
- * Copyright (C) 2002 Chris Schoeneman
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2025 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2002 Chris Schoeneman
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "deskflow/App.h"
 
 #include "DisplayInvalidException.h"
 #include "arch/Arch.h"
-#include "arch/XArch.h"
-#include "base/EventQueue.h"
 #include "base/Log.h"
-#include "base/TMethodEventJob.h"
-#include "base/XBase.h"
 #include "base/log_outputters.h"
 #include "common/constants.h"
-#include "common/ipc.h"
 #include "deskflow/ArgsBase.h"
 #include "deskflow/Config.h"
 #include "deskflow/XDeskflow.h"
 #include "deskflow/protocol_types.h"
-#include "ipc/IpcMessage.h"
-#include "ipc/IpcServerProxy.h"
 
 #if SYSAPI_WIN32
-#include "arch/win32/ArchMiscWindows.h"
 #include "base/IEventQueue.h"
-#include "base/TMethodJob.h"
 #endif
 
 #if WINAPI_CARBON
 #include "platform/OSXDragSimulator.h"
 #endif
 
-#include <charconv>
-#include <filesystem>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <stdio.h>
 #include <vector>
@@ -67,16 +44,13 @@ App *App::s_instance = nullptr;
 // App
 //
 
-App::App(IEventQueue *events, CreateTaskBarReceiverFunc createTaskBarReceiver, deskflow::ArgsBase *args)
+App::App(IEventQueue *events, deskflow::ArgsBase *args)
     : m_bye(&exit),
-      m_taskBarReceiver(NULL),
       m_suspended(false),
       m_events(events),
       m_args(args),
       m_fileLog(nullptr),
-      m_createTaskBarReceiver(createTaskBarReceiver),
       m_appUtil(events),
-      m_ipcClient(nullptr),
       m_socketMultiplexer(nullptr)
 {
   assert(s_instance == nullptr);
@@ -142,8 +116,6 @@ int App::run(int argc, char **argv)
     LOG((CLOG_CRIT "an unknown error occurred\n"));
   }
 
-  appUtil().beforeAppExit();
-
   return result;
 }
 
@@ -160,7 +132,7 @@ int App::daemonMainLoop(int, const char **)
 void App::setupFileLogging()
 {
   if (argsBase().m_logFile != NULL) {
-    m_fileLog = new FileLogOutputter(argsBase().m_logFile);
+    m_fileLog = new FileLogOutputter(argsBase().m_logFile); // NOSONAR - Adopted by `Log`
     CLOG->insert(m_fileLog);
     LOG((CLOG_DEBUG1 "logging to file (%s) enabled", argsBase().m_logFile));
   }
@@ -180,7 +152,6 @@ void App::loggingFilterWarning()
 
 void App::initApp(int argc, const char **argv)
 {
-
   std::string configFilename;
   CLI::App cliApp{kAppDescription};
   cliApp.add_option("--config-toml", configFilename, "Use TOML configuration file");
@@ -221,44 +192,6 @@ void App::initApp(int argc, const char **argv)
 
   // load configuration
   loadConfig();
-
-  if (!argsBase().m_disableTray && m_createTaskBarReceiver) {
-
-    // create a log buffer so we can show the latest message
-    // as a tray icon tooltip
-    BufferedLogOutputter *logBuffer = new BufferedLogOutputter(1000);
-    CLOG->insert(logBuffer, true);
-
-    // make the task bar receiver.  the user can control this app
-    // through the task bar.
-    m_taskBarReceiver = m_createTaskBarReceiver(logBuffer, m_events);
-  }
-}
-
-void App::initIpcClient()
-{
-  m_ipcClient = new IpcClient(m_events, m_socketMultiplexer);
-  m_ipcClient->connect();
-
-  m_events->adoptHandler(
-      m_events->forIpcClient().messageReceived(), m_ipcClient, new TMethodEventJob<App>(this, &App::handleIpcMessage)
-  );
-}
-
-void App::cleanupIpcClient()
-{
-  m_ipcClient->disconnect();
-  m_events->removeHandler(m_events->forIpcClient().messageReceived(), m_ipcClient);
-  delete m_ipcClient;
-}
-
-void App::handleIpcMessage(const Event &e, void *)
-{
-  IpcMessage *m = static_cast<IpcMessage *>(e.getDataObject());
-  if (m->type() == IpcMessageType::Shutdown) {
-    LOG((CLOG_INFO "got ipc shutdown message"));
-    m_events->addEvent(Event(Event::kQuit));
-  }
 }
 
 void App::runEventsLoop(void *)
@@ -276,7 +209,7 @@ void App::runEventsLoop(void *)
 // MinimalApp
 //
 
-MinimalApp::MinimalApp() : App(NULL, NULL, new deskflow::ArgsBase())
+MinimalApp::MinimalApp() : App(NULL, new deskflow::ArgsBase())
 {
   m_arch.init();
   setEvents(m_events);
@@ -291,7 +224,7 @@ int MinimalApp::standardStartup(int argc, char **argv)
   return 0;
 }
 
-int MinimalApp::runInner(int argc, char **argv, ILogOutputter *outputter, StartupFunc startup)
+int MinimalApp::runInner(int argc, char **argv, StartupFunc startup)
 {
   return 0;
 }
@@ -319,7 +252,7 @@ void MinimalApp::loadConfig()
 {
 }
 
-bool MinimalApp::loadConfig(const String &pathname)
+bool MinimalApp::loadConfig(const std::string &pathname)
 {
   return false;
 }

@@ -1,18 +1,7 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2013-2016 Symless Ltd.
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2013 - 2016 Symless Ltd.
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "platform/MSWindowsSession.h"
@@ -168,24 +157,4 @@ BOOL MSWindowsSession::nextProcessEntry(HANDLE snapshot, LPPROCESSENTRY32 entry)
   }
 
   return gotEntry;
-}
-
-String MSWindowsSession::getActiveDesktopName()
-{
-  String result;
-  try {
-    HDESK hd = OpenInputDesktop(0, TRUE, GENERIC_READ);
-    if (hd != NULL) {
-      DWORD size;
-      GetUserObjectInformation(hd, UOI_NAME, NULL, 0, &size);
-      TCHAR *name = (TCHAR *)alloca(size + sizeof(TCHAR));
-      GetUserObjectInformation(hd, UOI_NAME, name, size, &size);
-      result = name;
-      CloseDesktop(hd);
-    }
-  } catch (std::exception &error) {
-    LOG((CLOG_ERR "failed to get active desktop name: %s", error.what()));
-  }
-
-  return result;
 }

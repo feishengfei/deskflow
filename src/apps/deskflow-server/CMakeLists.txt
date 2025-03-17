@@ -1,48 +1,28 @@
-# Deskflow -- mouse and keyboard sharing utility
-# Copyright (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
-# Copyright (C) 2012-2024 Symless Ltd.
-# Copyright (C) 2009-2012 Nick Bolton
-#
-# This package is free software; you can redistribute it and/or
-# modify it under the terms of the GNU General Public License
-# found in the file LICENSE that should have accompanied this file.
-#
-# This package is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+# SPDX-FileCopyrightText: 2024 - 2025 Chris Rizzitello <sithlord48@gmail.com>
+# SPDX-FileCopyrightText: 2012 - 2024 Symless Ltd
+# SPDX-FileCopyrightText: 2009 - 2012 Nick Bolton
+# SPDX-License-Identifier: MIT
 
-set(target deskflow-server)
+set(target ${CMAKE_PROJECT_NAME}-server)
 
 if(WIN32)
+  # Generate rc file
+  set(EXE_DESCRIPTION "${CMAKE_PROJECT_PROPER_NAME} server application")
+
+  set(EXE_ICON "
+    IDI_DESKFLOW              ICON  DISCARDABLE  \"${CMAKE_SOURCE_DIR}/src/apps/res/deskflow.ico\"
+  ")
+
+  configure_file(${CMAKE_SOURCE_DIR}/src/apps/res/windows.rc.in ${target}.rc)
+
   set(PLATFORM_SOURCES
-    deskflow-server.exe.manifest
-    deskflow-server.rc
-    MSWindowsServerTaskBarReceiver.cpp
-    MSWindowsServerTaskBarReceiver.h
-    resource.h
+    ${target}.exe.manifest
     ${PROJECT_SOURCE_DIR}/src/apps/res/deskflow.ico
-    ${PROJECT_SOURCE_DIR}/src/apps/res/tb_error.ico
-    ${PROJECT_SOURCE_DIR}/src/apps/res/tb_idle.ico
-    ${PROJECT_SOURCE_DIR}/src/apps/res/tb_run.ico
-    ${PROJECT_BINARY_DIR}/src/version.rc
-  )
-elseif(APPLE)
-  set(PLATFORM_SOURCES
-    OSXServerTaskBarReceiver.cpp
-    OSXServerTaskBarReceiver.h
-  )
-elseif(UNIX)
-  set(PLATFORM_SOURCES
-    XWindowsServerTaskBarReceiver.cpp
-    XWindowsServerTaskBarReceiver.h
+    ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc
   )
 endif()
 
-add_executable(${target} ${PLATFORM_SOURCES} deskflow-server.cpp)
+add_executable(${target} ${PLATFORM_SOURCES} ${target}.cpp)
 
 target_link_libraries(
   ${target}
@@ -52,17 +32,20 @@ target_link_libraries(
   io
   mt
   net
-  ipc
   platform
   server
   app
   ${libs})
 
-if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
-  set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_BUNDLE_CONTENT_DIR:Deskflow>/MacOS)
-elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+if(APPLE)
+  set_target_properties(${target} PROPERTIES
+      BUILD_WITH_INSTALL_RPATH TRUE
+      INSTALL_RPATH "@loader_path/../Libraries;@loader_path/../Frameworks"
+      RUNTIME_OUTPUT_DIRECTORY $<TARGET_BUNDLE_CONTENT_DIR:${CMAKE_PROJECT_PROPER_NAME}>/MacOS
+  )
+elseif(UNIX)
   install(TARGETS ${target} DESTINATION bin)
-elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+elseif(WIN32)
   install(
     TARGETS ${target}
     RUNTIME_DEPENDENCY_SET serverDeps

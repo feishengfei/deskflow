@@ -1,19 +1,9 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2025 Chris Rizzitello <sithlord48@gmail.com>
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "ActionDialog.h"
@@ -24,101 +14,138 @@
 #include "KeySequence.h"
 #include "ServerConfig.h"
 
-#include <QButtonGroup>
+#include <QTimer>
 
-ActionDialog::ActionDialog(QWidget *parent, ServerConfig &config, Hotkey &hotkey, Action &action)
+ActionDialog::ActionDialog(QWidget *parent, const ServerConfig &config, Hotkey &hotkey, Action &action)
     : QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint),
       ui{std::make_unique<Ui::ActionDialog>()},
-      m_ServerConfig(config),
-      m_Hotkey(hotkey),
-      m_Action(action),
-      m_pButtonGroupType(new QButtonGroup(this))
+      m_hotkey(hotkey),
+      m_action(action)
 {
   ui->setupUi(this);
+  connect(ui->keySequenceWidget, &KeySequenceWidget::keySequenceChanged, this, &ActionDialog::keySequenceChanged);
+  connect(
+      ui->comboActionType, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ActionDialog::actionTypeChanged
+  );
+  connect(ui->listScreens, &QListWidget::itemChanged, this, [&] {
+    ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(canSave());
+  });
+  connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &ActionDialog::accept);
+  connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &ActionDialog::reject);
 
-  // work around Qt Designer's lack of a QButtonGroup; we need it to get
-  // at the button id of the checked radio button
-  QRadioButton *const typeButtons[] = {
-      ui->m_pRadioPress,
-      ui->m_pRadioRelease,
-      ui->m_pRadioPressAndRelease,
-      ui->m_pRadioSwitchToScreen,
-      ui->m_pRadioSwitchInDirection,
-      ui->m_pRadioLockCursorToScreen,
-      ui->m_pRadioRestartAllConnections
-  };
+  ui->keySequenceWidget->setText(m_action.keySequence().toString());
+  ui->keySequenceWidget->setKeySequence(m_action.keySequence());
 
-  for (unsigned int i = 0; i < sizeof(typeButtons) / sizeof(typeButtons[0]); i++)
-    m_pButtonGroupType->addButton(typeButtons[i], i);
+  ui->comboSwitchInDirection->setCurrentIndex(m_action.switchDirection());
+  ui->comboLockCursorToScreen->setCurrentIndex(m_action.lockCursorMode());
 
-  ui->m_pKeySequenceWidgetHotkey->setText(m_Action.keySequence().toString());
-  ui->m_pKeySequenceWidgetHotkey->setKeySequence(m_Action.keySequence());
-  m_pButtonGroupType->button(m_Action.type())->setChecked(true);
-  ui->m_pComboSwitchInDirection->setCurrentIndex(m_Action.switchDirection());
-  ui->m_pComboLockCursorToScreen->setCurrentIndex(m_Action.lockCursorMode());
+  ui->comboActionType->setCurrentIndex(m_action.type());
+  ui->comboTriggerOn->setCurrentIndex(m_action.activeOnRelease());
 
-  if (m_Action.activeOnRelease())
-    ui->m_pRadioHotkeyReleased->setChecked(true);
-  else
-    ui->m_pRadioHotkeyPressed->setChecked(true);
+  for (const Screen &screen : config.screens()) {
+    if (screen.isNull())
+      continue;
+    auto *newListItem = new QListWidgetItem(screen.name());
+    newListItem->setCheckState(Qt::Checked);
+    if ((m_action.typeScreenNames().indexOf(screen.name()) == -1) &&
+        (m_action.haveScreens() && !m_action.typeScreenNames().isEmpty()))
+      newListItem->setCheckState(Qt::Unchecked);
 
-  ui->m_pGroupBoxScreens->setChecked(m_Action.haveScreens());
+    ui->listScreens->addItem(newListItem);
 
-  int idx = 0;
-  for (const Screen &screen : serverConfig().screens()) {
-    if (!screen.isNull()) {
-      QListWidgetItem *pListItem = new QListWidgetItem(screen.name());
-      ui->m_pListScreens->addItem(pListItem);
-      if (m_Action.typeScreenNames().indexOf(screen.name()) != -1)
-        ui->m_pListScreens->setCurrentItem(pListItem);
-
-      ui->m_pComboSwitchToScreen->addItem(screen.name());
-      if (screen.name() == m_Action.switchScreenName())
-        ui->m_pComboSwitchToScreen->setCurrentIndex(idx);
-
-      idx++;
-    }
+    ui->comboSwitchToScreen->addItem(tr("Switch to %1").arg(screen.name()));
+    if (screen.name() == m_action.switchScreenName())
+      ui->comboSwitchToScreen->setCurrentIndex(ui->comboSwitchToScreen->count() - 1);
   }
+
+  ui->keySequenceWidget->setVisible(false);
+  ui->groupScreens->setVisible(false);
+  ui->listScreens->setEnabled(!ui->keySequenceWidget->keySequence().isMouseButton());
+  ui->comboSwitchToScreen->setVisible(false);
+  ui->comboSwitchInDirection->setVisible(false);
+  ui->comboLockCursorToScreen->setVisible(false);
+
+  actionTypeChanged(ui->comboActionType->currentIndex());
 }
 
 void ActionDialog::accept()
 {
-  if (!sequenceWidget()->valid() && m_pButtonGroupType->checkedId() >= 0 && m_pButtonGroupType->checkedId() < 3)
+  if (!canSave())
     return;
 
-  m_Action.setKeySequence(sequenceWidget()->keySequence());
-  m_Action.setType(m_pButtonGroupType->checkedId());
-  m_Action.setHaveScreens(ui->m_pGroupBoxScreens->isChecked());
+  m_action.setKeySequence(ui->keySequenceWidget->keySequence());
+  m_action.setType(ui->comboActionType->currentIndex());
 
-  m_Action.typeScreenNames().clear();
+  m_action.typeScreenNames().clear();
 
-  const auto &selection = ui->m_pListScreens->selectedItems();
-  for (const QListWidgetItem *pItem : selection)
-    m_Action.typeScreenNames().append(pItem->text());
+  int screenCount = ui->listScreens->count();
 
-  m_Action.setSwitchScreenName(ui->m_pComboSwitchToScreen->currentText());
-  m_Action.setSwitchDirection(ui->m_pComboSwitchInDirection->currentIndex());
-  m_Action.setLockCursorMode(ui->m_pComboLockCursorToScreen->currentIndex());
-  m_Action.setActiveOnRelease(ui->m_pRadioHotkeyReleased->isChecked());
-  m_Action.setRestartServer(ui->m_pRadioRestartAllConnections->isChecked());
+  for (int i = 0; i < ui->listScreens->count(); i++) {
+    const auto &item = ui->listScreens->item(i);
+    m_action.typeScreenNames().append(item->text());
+    if (item->checkState() == Qt::Unchecked) {
+      screenCount--;
+      m_action.typeScreenNames().removeLast();
+    }
+  }
+
+  if (screenCount == ui->listScreens->count())
+    m_action.typeScreenNames().clear();
+
+  m_action.setHaveScreens(screenCount);
+
+  m_action.setSwitchScreenName(ui->comboSwitchToScreen->currentText().remove(tr("Switch to ")));
+  m_action.setSwitchDirection(ui->comboSwitchInDirection->currentIndex());
+  m_action.setLockCursorMode(ui->comboLockCursorToScreen->currentIndex());
+  m_action.setActiveOnRelease(ui->comboTriggerOn->currentIndex());
+  m_action.setRestartServer(ui->comboActionType->currentIndex() == ActionTypes::RestartServer);
 
   QDialog::accept();
 }
 
-void ActionDialog::on_m_pKeySequenceWidgetHotkey_keySequenceChanged()
+void ActionDialog::updateSize()
 {
-  if (sequenceWidget()->keySequence().isMouseButton()) {
-    ui->m_pGroupBoxScreens->setEnabled(false);
-    ui->m_pListScreens->setEnabled(false);
-  } else {
-    ui->m_pGroupBoxScreens->setEnabled(true);
-    ui->m_pListScreens->setEnabled(true);
-  }
+  setMaximumSize(QSize(16777215, 1677215));
+  adjustSize();
+  if (!isKeyAction(ui->comboActionType->currentIndex()))
+    setMaximumSize(size());
 }
 
-const KeySequenceWidget *ActionDialog::sequenceWidget() const
+void ActionDialog::keySequenceChanged()
 {
-  return ui->m_pKeySequenceWidgetHotkey;
+  ui->listScreens->setEnabled(!ui->keySequenceWidget->keySequence().isMouseButton());
+  ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(canSave());
+}
+
+void ActionDialog::actionTypeChanged(int index)
+{
+  ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(canSave());
+  ui->keySequenceWidget->setVisible(isKeyAction(index));
+  ui->groupScreens->setVisible(isKeyAction(index));
+  ui->listScreens->setEnabled(!ui->keySequenceWidget->keySequence().isMouseButton());
+  ui->comboSwitchToScreen->setVisible(index == ActionTypes::SwitchTo);
+  ui->comboSwitchInDirection->setVisible(index == ActionTypes::SwitchInDirection);
+  ui->comboLockCursorToScreen->setVisible(index == ActionTypes::ModifyCursorLock);
+  QTimer::singleShot(1, this, &ActionDialog::updateSize);
+}
+
+bool ActionDialog::isKeyAction(int index)
+{
+  return ((index == ActionTypes::PressKey) || (index == ActionTypes::ReleaseKey) || (index == ActionTypes::ToggleKey));
+}
+
+bool ActionDialog::canSave()
+{
+  if (isKeyAction(ui->comboActionType->currentIndex())) {
+    const QList<QListWidgetItem *> items = ui->listScreens->findItems("*", Qt::MatchWildcard);
+    int totalChecked = 0;
+    for (const auto &item : items) {
+      if (item->checkState() == Qt::Checked)
+        totalChecked++;
+    };
+    return (!ui->keySequenceWidget->keySequence().toString().isEmpty() && (totalChecked > 0));
+  }
+  return true;
 }
 
 ActionDialog::~ActionDialog() = default;

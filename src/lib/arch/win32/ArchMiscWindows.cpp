@@ -1,30 +1,52 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2002 Chris Schoeneman
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2002 Chris Schoeneman
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "arch/win32/ArchMiscWindows.h"
+
 #include "arch/win32/ArchDaemonWindows.h"
+#include "arch/win32/XArchWindows.h"
 #include "base/Log.h"
-#include "common/constants.h"
+#include "base/String.h"
 
 #include <Wtsapi32.h>
 #pragma warning(disable : 4099)
 #include <Userenv.h>
 #pragma warning(default : 4099)
+
+#include <array>
+
+// Welcome to DLL hell! :)
+//
+// Microsoft lets you run a program with an old runtime DLL, as long as the name matches.
+// Unfortunately if you compile on VS2022 and then use the VS2019 runtime, which both have the
+// same runtime DLL name, the app will randomly crash (e.g. access violation) or break in strange
+// and unpredictable ways due to ABI differences.
+//
+// In Windows, there is no concept of requiring a minimum version of the runtime DLL, so we have
+// to check the version ourselves.
+//
+// Our CI is set up to build with the latest compiler, so in this case we should insist on the
+// latest runtime DLL.
+//
+// As a developer convenience, we also allow builds on older compilers such as the minimum
+// requirements for the current Qt version we support.
+//
+// See table of the compiler versions and the matching runtime DLL versions:
+// https://dev.to/yumetodo/list-of-mscver-and-mscfullver-8nd
+#if _MSC_VER >= 1942 // Visual Studio 2022 Update 12 (v17.12.4)
+const auto kRequiredMajor = 14;
+const auto kRequiredMinor = 42;
+#elif _MSC_VER >= 1920 // Visual Studio 2019 Update 7 (v16.7)
+const auto kRequiredMajor = 14;
+const auto kRequiredMinor = 27;
+#else
+#pragma message("MSC version: " STRINGIFY(_MSC_VER))
+#error "Unsupported MSC version"
+#endif
 
 // parent process name for services in Vista
 #define SERVICE_LAUNCHER "services.exe"
@@ -39,6 +61,11 @@
 #define ES_CONTINUOUS ((DWORD)0x80000000)
 #endif
 using EXECUTION_STATE = DWORD;
+
+void errorMessageBox(const char *message, const char *title = "Fatal Error")
+{
+  MessageBoxA(nullptr, message, title, MB_ICONERROR | MB_OK);
+}
 
 //
 // ArchMiscWindows
@@ -173,6 +200,15 @@ void ArchMiscWindows::deleteValue(HKEY key, const TCHAR *name)
   if (key == NULL || name == NULL)
     return;
   RegDeleteValue(key, name);
+}
+
+void ArchMiscWindows::deleteKeyTree(HKEY key, const TCHAR *name)
+{
+  assert(key != NULL);
+  assert(name != NULL);
+  if (key == NULL || name == NULL)
+    return;
+  RegDeleteTree(key, name);
 }
 
 bool ArchMiscWindows::hasValue(HKEY key, const TCHAR *name)
@@ -384,7 +420,7 @@ void ArchMiscWindows::wakeupDisplay()
 
 bool ArchMiscWindows::wasLaunchedAsService()
 {
-  String name;
+  std::string name;
   if (!getParentProcessName(name)) {
     LOG((CLOG_ERR "cannot determine if process was launched as service"));
     return false;
@@ -393,7 +429,7 @@ bool ArchMiscWindows::wasLaunchedAsService()
   return (name == SERVICE_LAUNCHER);
 }
 
-bool ArchMiscWindows::getParentProcessName(String &name)
+bool ArchMiscWindows::getParentProcessName(std::string &name)
 {
   PROCESSENTRY32 parentEntry;
   if (!getParentProcessEntry(parentEntry)) {
@@ -467,4 +503,73 @@ void ArchMiscWindows::setInstanceWin32(HINSTANCE instance)
 {
   assert(instance != NULL);
   s_instanceWin32 = instance;
+}
+
+std::string ArchMiscWindows::getActiveDesktopName()
+{
+  HDESK desk = OpenInputDesktop(0, TRUE, GENERIC_READ);
+  if (desk == nullptr) {
+    LOG((CLOG_ERR "could not open input desktop"));
+    throw XArch(new XArchEvalWindows());
+  }
+
+  DWORD size;
+  GetUserObjectInformation(desk, UOI_NAME, nullptr, 0, &size);
+  auto *name = (TCHAR *)alloca(size + sizeof(TCHAR));
+  GetUserObjectInformation(desk, UOI_NAME, name, size, &size);
+  CloseDesktop(desk);
+  return name;
+}
+
+void ArchMiscWindows::guardRuntimeVersion() // NOSONAR - `noreturn` is not available
+{
+  const auto kRuntimeDll = "vcruntime140.dll";
+
+  HMODULE hModule = nullptr;
+  if (!GetModuleHandleEx(0, kRuntimeDll, &hModule) && hModule) {
+    errorMessageBox("Microsoft Visual C++ Runtime is not installed.");
+    abort();
+  }
+
+  std::array<char, MAX_PATH> pathBuffer;
+  const auto path = pathBuffer.data();
+  if (!GetModuleFileNameA(hModule, path, MAX_PATH)) {
+    errorMessageBox("Failed to get the path of Microsoft Visual C++ Runtime.");
+    abort();
+  }
+
+  DWORD handle;
+  DWORD size = GetFileVersionInfoSizeA(path, &handle);
+  if (size <= 0) {
+    errorMessageBox("Failed to get the version info size for Microsoft Visual C++ Runtime.");
+    abort();
+  }
+
+  std::vector<BYTE> versionInfo(size);
+  if (!GetFileVersionInfoA(path, handle, size, versionInfo.data())) {
+    errorMessageBox("Failed to get the file version info for Microsoft Visual C++ Runtime.");
+    abort();
+  }
+
+  VS_FIXEDFILEINFO *fileInfo = nullptr;
+  const auto lplpFileInfo = reinterpret_cast<void **>(&fileInfo); // NOSONAR - Idiomatic Win32
+  if (UINT len = 0; !VerQueryValueA(versionInfo.data(), "\\", lplpFileInfo, &len)) {
+    errorMessageBox("Failed to get the version information for Microsoft Visual C++ Runtime.");
+    abort();
+  }
+
+  const auto currentMajor = HIWORD(fileInfo->dwFileVersionMS);
+  const auto currentMinor = LOWORD(fileInfo->dwFileVersionMS);
+  const auto currentBuild = HIWORD(fileInfo->dwFileVersionLS);
+
+  if (currentMajor < kRequiredMajor || currentMinor < kRequiredMinor) {
+    const auto message = deskflow::string::sprintf(
+        "Installed Microsoft Visual C++ Runtime v%d.%d.%d is outdated.\n\n"
+        "Minimum required version: v%d.%d\n\n"
+        "Please update to the latest Microsoft Visual C++ Redistributable.",
+        currentMajor, currentMinor, currentBuild, kRequiredMajor, kRequiredMinor
+    );
+    MessageBoxA(nullptr, message.c_str(), "Dependency Error", MB_ICONERROR | MB_OK);
+    exit(1);
+  }
 }

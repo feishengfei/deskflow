@@ -1,19 +1,8 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012-2016 Symless Ltd.
- * Copyright (C) 2002 Chris Schoeneman
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.    See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.    If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2002 Chris Schoeneman
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "base/Log.h"
@@ -139,7 +128,7 @@ Log::Log(bool singleton)
 
   // other initalization
   m_maxPriority = g_defaultMaxPriority;
-  insert(new ConsoleLogOutputter);
+  insert(new ConsoleLogOutputter); // NOSONAR - Adopted by `Log`
 
   if (singleton) {
     s_log = this;
@@ -219,27 +208,18 @@ void Log::print(const char *file, int line, const char *fmt, ...)
   }
 }
 
-void Log::insert(ILogOutputter *outputter, bool alwaysAtHead)
+void Log::insert(ILogOutputter *adoptedOutputter, bool alwaysAtHead)
 {
-  assert(outputter != NULL);
+  assert(adoptedOutputter != NULL);
 
   ArchMutexLock lock(m_mutex);
   if (alwaysAtHead) {
-    m_alwaysOutputters.push_front(outputter);
+    m_alwaysOutputters.push_front(adoptedOutputter);
   } else {
-    m_outputters.push_front(outputter);
+    m_outputters.push_front(adoptedOutputter);
   }
 
-  outputter->open(kAppName);
-
-  // Issue 41
-  // don't show log unless user requests it, as some users find this
-  // feature irritating (i.e. when they lose network connectivity).
-  // in windows the log window can be displayed by selecting "show log"
-  // from the deskflow system tray icon.
-  // if this causes problems for other architectures, then a different
-  // work around should be attempted.
-  // outputter->show(false);
+  adoptedOutputter->open(kAppName);
 }
 
 void Log::remove(ILogOutputter *outputter)

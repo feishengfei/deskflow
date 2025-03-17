@@ -1,38 +1,30 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
- * Copyright (C) 2012 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2024 Chris Rizzitello <sithlord48@gmail.com>
+ * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
 
 #include <QDialog>
 
+namespace Ui {
+class AboutDialog;
+}
+
 class AboutDialog : public QDialog
 {
   Q_OBJECT
 public:
   explicit AboutDialog(QWidget *parent = nullptr);
-  ~AboutDialog() = default;
+  ~AboutDialog() override;
 
 private:
-  inline static const auto s_lightCopy = QStringLiteral(":/icons/64x64/copy-light.png");
-  inline static const auto s_darkCopy = QStringLiteral(":/icons/64x64/copy-dark.png");
-  inline static const auto s_lightLogo = QStringLiteral(":/image/logo-light.png");
-  inline static const auto s_darkLogo = QStringLiteral(":/image/logo-dark.png");
+  std::unique_ptr<Ui::AboutDialog> ui;
+  void copyVersionText();
+
   inline static const auto s_awesomeDevs = QStringList{
       // Chris is the ultimate creator, and the one who started it all in 2001.
       QStringLiteral("Chris Schoeneman"),

@@ -1,18 +1,7 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2024 Symless Ltd.
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2024 Symless Ltd.
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
@@ -55,7 +44,6 @@ public:
   virtual const QString &logFilename() const = 0;
   virtual QString coreServerName() const = 0;
   virtual QString coreClientName() const = 0;
-  virtual bool invertConnection() const = 0;
   virtual void persistLogDir() const = 0;
   virtual bool languageSync() const = 0;
   virtual bool invertScrollDirection() const = 0;
@@ -71,6 +59,7 @@ public:
   virtual bool isActiveScopeSystem() const = 0;
   virtual bool isActiveScopeWritable() const = 0;
   virtual bool clientGroupChecked() const = 0;
+  virtual bool requireClientCerts() const = 0;
 
   //
   // Setters
@@ -93,7 +82,7 @@ public:
   virtual void setInvertScrollDirection(bool invertScrollDirection) = 0;
   virtual void setEnableService(bool enableService) = 0;
   virtual void setCloseToTray(bool closeToTray) = 0;
-  virtual void setInvertConnection(bool invertConnection) = 0;
+  virtual void setRequireClientCerts(bool requireClientCerts) = 0;
 };
 
 } // namespace deskflow::gui

@@ -1,19 +1,9 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
- * Copyright (C) 2012 Symless Ltd.
- * Copyright (C) 2008 Volker Lanz (vl@fidra.de)
- *
- * This package is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * found in the file LICENSE that should have accompanied this file.
- *
- * This package is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * SPDX-FileCopyrightText: (C) 2025 Deskflow Developers
+ * SPDX-FileCopyrightText: (C) 2012 Symless Ltd.
+ * SPDX-FileCopyrightText: (C) 2008 Volker Lanz <vl@fidra.de>
+ * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #include "AppConfig.h"
@@ -24,6 +14,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QVariant>
+
 #include <functional>
 
 using namespace deskflow::gui;
@@ -48,7 +39,7 @@ const char *const AppConfig::m_SettingsName[] = {
     "logLevel2",
     "logToFile",
     "logFilename",
-    "wizardLastRun",
+    "", // 6 wizardLastRun, obsolete
     "startedBefore",
     "elevateMode",
     "elevateModeEnum",
@@ -73,12 +64,12 @@ const char *const AppConfig::m_SettingsName[] = {
     "preventSleep",
     "languageSync",
     "invertScrollDirection",
-    "",                             // 31 = guid, obsolete
-    "",                             // 32 = licenseRegistryUrl, obsolete
-    "",                             // 33 = licenseNextCheck, obsolete
-    "initiateConnectionFromServer", // kInvertConnection
-    "",                             // 35 = clientHostMode, obsolete
-    "",                             // 36 = serverClientMode, obsolete
+    "", // 31 = guid, obsolete
+    "", // 32 = licenseRegistryUrl, obsolete
+    "", // 33 = licenseNextCheck, obsolete
+    "", // 34 = kInvertConnection, obsolete
+    "", // 35 = clientHostMode, obsolete
+    "", // 36 = serverClientMode, obsolete
     "enableService",
     "closeToTray",
     "mainWindowSize",
@@ -87,6 +78,8 @@ const char *const AppConfig::m_SettingsName[] = {
     "showCloseReminder",
     "enableUpdateCheck",
     "logExpanded",
+    "colorfulIcon",
+    "requireClientCerts",
 };
 
 AppConfig::AppConfig(deskflow::gui::IConfigScopes &scopes, std::shared_ptr<Deps> deps)
@@ -112,8 +105,6 @@ void AppConfig::recall()
 void AppConfig::recallFromAllScopes()
 {
   using enum Setting;
-
-  m_WizardLastRun = findInAllScopes(kWizardLastRun, m_WizardLastRun).toInt();
   m_LoadFromSystemScope = findInAllScopes(kLoadSystemSettings, m_LoadFromSystemScope).toBool();
 }
 
@@ -141,18 +132,19 @@ void AppConfig::recallFromCurrentScope()
   m_PreventSleep = getFromCurrentScope(kPreventSleep, m_PreventSleep).toBool();
   m_LanguageSync = getFromCurrentScope(kLanguageSync, m_LanguageSync).toBool();
   m_InvertScrollDirection = getFromCurrentScope(kInvertScrollDirection, m_InvertScrollDirection).toBool();
-  m_InvertConnection = getFromCurrentScope(kInvertConnection, m_InvertConnection).toBool();
   m_EnableService = getFromCurrentScope(kEnableService, m_EnableService).toBool();
   m_CloseToTray = getFromCurrentScope(kCloseToTray, m_CloseToTray).toBool();
   m_TlsEnabled = getFromCurrentScope(kTlsEnabled, m_TlsEnabled).toBool();
   m_TlsCertPath = getFromCurrentScope(kTlsCertPath, m_TlsCertPath).toString();
   m_TlsKeyLength = getFromCurrentScope(kTlsKeyLength, m_TlsKeyLength).toInt();
+  m_RequireClientCert = getFromCurrentScope(kRequireClientCert, m_RequireClientCert).toBool();
   m_MainWindowPosition =
       getFromCurrentScope<QPoint>(kMainWindowPosition, [](const QVariant &v) { return v.toPoint(); });
   m_MainWindowSize = getFromCurrentScope<QSize>(kMainWindowSize, [](const QVariant &v) { return v.toSize(); });
   m_ShowCloseReminder = getFromCurrentScope(kShowCloseReminder, m_ShowCloseReminder).toBool();
   m_EnableUpdateCheck = getFromCurrentScope<bool>(kEnableUpdateCheck, [](const QVariant &v) { return v.toBool(); });
   m_logExpanded = getFromCurrentScope(kLogExpanded, m_logExpanded).toBool();
+  m_colorfulTrayIcon = getFromCurrentScope(kColorfulIcon, m_colorfulTrayIcon).toBool();
 }
 
 void AppConfig::recallScreenName()
@@ -178,7 +170,6 @@ void AppConfig::commit()
 
   qDebug("committing app config");
 
-  saveToAllScopes(kWizardLastRun, m_WizardLastRun);
   saveToAllScopes(kLoadSystemSettings, m_LoadFromSystemScope);
   saveToAllScopes(kClientGroupChecked, m_ClientGroupChecked);
   saveToAllScopes(kServerGroupChecked, m_ServerGroupChecked);
@@ -203,7 +194,6 @@ void AppConfig::commit()
     setInCurrentScope(kPreventSleep, m_PreventSleep);
     setInCurrentScope(kLanguageSync, m_LanguageSync);
     setInCurrentScope(kInvertScrollDirection, m_InvertScrollDirection);
-    setInCurrentScope(kInvertConnection, m_InvertConnection);
     setInCurrentScope(kEnableService, m_EnableService);
     setInCurrentScope(kCloseToTray, m_CloseToTray);
     setInCurrentScope(kMainWindowSize, m_MainWindowSize);
@@ -211,6 +201,8 @@ void AppConfig::commit()
     setInCurrentScope(kShowCloseReminder, m_ShowCloseReminder);
     setInCurrentScope(kEnableUpdateCheck, m_EnableUpdateCheck);
     setInCurrentScope(kLogExpanded, m_logExpanded);
+    setInCurrentScope(kColorfulIcon, m_colorfulTrayIcon);
+    setInCurrentScope(kRequireClientCert, m_RequireClientCert);
   }
 
   if (m_TlsChanged) {
@@ -449,11 +441,6 @@ ProcessMode AppConfig::processMode() const
   return m_EnableService ? ProcessMode::kService : ProcessMode::kDesktop;
 }
 
-bool AppConfig::wizardShouldRun() const
-{
-  return m_WizardLastRun < kWizardVersion;
-}
-
 bool AppConfig::startedBefore() const
 {
   return m_StartedBefore;
@@ -512,11 +499,6 @@ bool AppConfig::preventSleep() const
   return m_PreventSleep;
 }
 
-bool AppConfig::invertConnection() const
-{
-  return m_InvertConnection;
-}
-
 QString AppConfig::tlsCertPath() const
 {
   return m_TlsCertPath;
@@ -562,6 +544,11 @@ bool AppConfig::clientGroupChecked() const
   return m_ClientGroupChecked;
 }
 
+bool AppConfig::requireClientCerts() const
+{
+  return m_RequireClientCert;
+}
+
 const QString &AppConfig::serverHostname() const
 {
   return m_ServerHostname;
@@ -590,6 +577,11 @@ std::optional<bool> AppConfig::enableUpdateCheck() const
 bool AppConfig::logExpanded() const
 {
   return m_logExpanded;
+}
+
+bool AppConfig::colorfulTrayIcon() const
+{
+  return m_colorfulTrayIcon;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -681,7 +673,10 @@ void AppConfig::setNetworkInterface(const QString &s)
 
 void AppConfig::setLogLevel(int i)
 {
+  const auto changed = (m_LogLevel != i);
   m_LogLevel = i;
+  if (changed)
+    Q_EMIT logLevelChanged();
 }
 
 void AppConfig::setLogToFile(bool b)
@@ -692,11 +687,6 @@ void AppConfig::setLogToFile(bool b)
 void AppConfig::setLogFilename(const QString &s)
 {
   m_LogFilename = s;
-}
-
-void AppConfig::setWizardHasRun()
-{
-  m_WizardLastRun = kWizardVersion;
 }
 
 void AppConfig::setStartedBefore(bool b)
@@ -739,10 +729,11 @@ void AppConfig::setCloseToTray(bool minimize)
   m_CloseToTray = minimize;
 }
 
-void AppConfig::setInvertConnection(bool value)
+void AppConfig::setRequireClientCerts(bool requireClientCerts)
 {
-  m_InvertConnection = value;
-  Q_EMIT invertConnectionChanged();
+  if (requireClientCerts == m_RequireClientCert)
+    return;
+  m_RequireClientCert = requireClientCerts;
 }
 
 void AppConfig::setMainWindowSize(const QSize &size)
@@ -770,6 +761,13 @@ void AppConfig::setLogExpanded(bool expanded)
   if (expanded == m_logExpanded)
     return;
   m_logExpanded = expanded;
+}
+
+void AppConfig::setColorfulTrayIcon(bool colorful)
+{
+  if (colorful == m_colorfulTrayIcon)
+    return;
+  m_colorfulTrayIcon = colorful;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
