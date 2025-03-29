@@ -22,7 +22,7 @@ License: GPL-2
 Files:
  debian/*
 Copyright:
- 2024 HAYASHI Kentaro <kenhys@xdump.org>
+ 2024-2025 HAYASHI Kentaro <kenhys@xdump.org>
 License: GPL-2
 
 Files: cmake/CodeCoverage.cmake
