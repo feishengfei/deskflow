@@ -14,8 +14,8 @@
 #include "mt/Mutex.h"
 #include "platform/MSWindowsHook.h"
 #include "platform/MSWindowsPowerManager.h"
-#include "platform/dfwhook.h"
 
+#include <map>
 #include <string>
 
 #define WIN32_LEAN_AND_MEAN

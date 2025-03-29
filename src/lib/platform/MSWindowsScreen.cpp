@@ -15,7 +15,7 @@
 #include "base/TMethodEventJob.h"
 #include "base/TMethodJob.h"
 #include "client/Client.h"
-#include "common/constants.h"
+#include "common/Constants.h"
 #include "deskflow/App.h"
 #include "deskflow/ArgsBase.h"
 #include "deskflow/ClientApp.h"
@@ -931,9 +931,6 @@ void MSWindowsScreen::handleSystemEvent(const Event &event, void *)
   MSG *msg = static_cast<MSG *>(event.getData());
   assert(msg != NULL);
 
-  if (ArchMiscWindows::processDialog(msg)) {
-    return;
-  }
   if (onPreDispatch(msg->hwnd, msg->message, msg->wParam, msg->lParam)) {
     return;
   }

@@ -7,11 +7,12 @@
 
 #pragma once
 
-#include "common/stdlist.h"
-#include "common/stdmap.h"
-#include "common/stdvector.h"
+#include "deskflow/ClipboardTypes.h"
 #include "deskflow/IClipboard.h"
-#include "deskflow/clipboard_types.h"
+
+#include <list>
+#include <map>
+#include <vector>
 
 #if X_DISPLAY_MISSING
 #error X11 is required to build deskflow

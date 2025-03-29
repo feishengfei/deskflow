@@ -10,12 +10,12 @@
 #include "DisplayInvalidException.h"
 #include "arch/Arch.h"
 #include "base/Log.h"
-#include "base/log_outputters.h"
-#include "common/constants.h"
+#include "base/LogOutputters.h"
+#include "common/Constants.h"
 #include "deskflow/ArgsBase.h"
 #include "deskflow/Config.h"
+#include "deskflow/ProtocolTypes.h"
 #include "deskflow/XDeskflow.h"
-#include "deskflow/protocol_types.h"
 
 #if SYSAPI_WIN32
 #include "base/IEventQueue.h"
@@ -174,9 +174,6 @@ void App::initApp(int argc, const char **argv)
   } else {
     parseArgs(argc, argv);
   }
-
-  ARCH->setProfileDirectory(argsBase().m_profileDirectory);
-  ARCH->setPluginDirectory(argsBase().m_pluginDirectory);
 
   // set log filter
   if (!CLOG->setFilter(argsBase().m_logFilter)) {

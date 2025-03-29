@@ -9,11 +9,10 @@
 #pragma once
 #include <QDialog>
 
-#include "gui/config/AppConfig.h"
 #include "gui/config/IServerConfig.h"
 #include "gui/core/CoreProcess.h"
 #include "gui/tls/TlsUtility.h"
-#include "gui/validators/ValidationError.h"
+#include "validators/ValidationError.h"
 
 namespace Ui {
 class SettingsDialog;
@@ -28,9 +27,7 @@ class SettingsDialog : public QDialog
 
 public:
   void extracted();
-  SettingsDialog(
-      QWidget *parent, AppConfig &appConfig, const IServerConfig &serverConfig, const CoreProcess &coreProcess
-  );
+  SettingsDialog(QWidget *parent, const IServerConfig &serverConfig, const CoreProcess &coreProcess);
   ~SettingsDialog() override;
 
 signals:
@@ -42,9 +39,7 @@ private:
   void browseCertificatePath();
   void browseLogPath();
   void setLogToFile(bool logToFile);
-  void setSystemScope(bool systemScope);
   void accept() override;
-  void reject() override;
   void showEvent(QShowEvent *event) override;
   bool isClientMode() const;
   void updateTlsControls();
@@ -54,22 +49,16 @@ private:
   /// @brief Load all settings.
   void loadFromConfig();
 
-  /// @brief Enables or disables the TLS regenerate button.
-  void updateTlsRegenerateButton();
-
   /// @brief Updates the key length value based on the loaded file.
   void updateKeyLengthOnFile(const QString &path);
 
   /// @brief Enables controls when they should be.
   void updateControls();
 
-  /// @brief Stores settings scope at start of settings dialog
-  /// This is necessary to restore state if user changes
-  /// the scope and doesn't save changes
-  bool m_wasOriginallySystemScope = false;
+  /// @brief updates the setting vaule for key size.
+  void updateRequestedKeySize();
 
   std::unique_ptr<Ui::SettingsDialog> ui;
-  AppConfig &m_appConfig;
   const IServerConfig &m_serverConfig;
   const CoreProcess &m_coreProcess;
   deskflow::gui::TlsUtility m_tlsUtility;

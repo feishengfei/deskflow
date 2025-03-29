@@ -13,7 +13,7 @@
 #include "base/Path.h"
 #include "base/String.h"
 #include "base/TMethodEventJob.h"
-#include "common/constants.h"
+#include "common/Settings.h"
 #include "mt/Lock.h"
 #include "net/FingerprintDatabase.h"
 #include "net/TCPSocket.h"
@@ -234,7 +234,7 @@ TCPSocket::EJobResult SecureSocket::doWrite()
 
 int SecureSocket::secureRead(void *buffer, int size, int &read)
 {
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   if (m_ssl->m_ssl != NULL) {
     LOG((CLOG_DEBUG2 "reading secure socket"));
@@ -261,7 +261,7 @@ int SecureSocket::secureRead(void *buffer, int size, int &read)
 
 int SecureSocket::secureWrite(const void *buffer, int size, int &wrote)
 {
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   if (m_ssl->m_ssl != NULL) {
     LOG((CLOG_DEBUG2 "writing secure socket: %p", this));
@@ -294,7 +294,7 @@ bool SecureSocket::isSecureReady()
 
 void SecureSocket::initSsl(bool server)
 {
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   m_ssl = new Ssl();
   m_ssl->m_context = NULL;
@@ -305,7 +305,7 @@ void SecureSocket::initSsl(bool server)
 
 bool SecureSocket::loadCertificates(std::string &filename)
 {
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   if (filename.empty()) {
     SslLogger::logError("tls certificate is not specified");
@@ -396,7 +396,7 @@ void SecureSocket::createSSL()
 
 void SecureSocket::freeSSL()
 {
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   isFatal(true);
   // take socket from multiplexer ASAP otherwise the race condition
@@ -421,7 +421,7 @@ void SecureSocket::freeSSL()
 
 int SecureSocket::secureAccept(int socket)
 {
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   createSSL();
 
@@ -448,9 +448,7 @@ int SecureSocket::secureAccept(int socket)
   // If not fatal and no retry, state is good
   if (retry == 0) {
     if (m_securityLevel == SecurityLevel::PeerAuth) {
-      std::string dbDir = deskflow::string::sprintf(
-          "%s/%s/%s", ARCH->getProfileDirectory().c_str(), kSslDir, kFingerprintTrustedClientsFilename
-      );
+      std::string dbDir = Settings::tlsTrustedClientsDb().toStdString().c_str();
       if (!verifyCertFingerprint(dbDir)) {
         retry = 0;
         disconnect();
@@ -480,8 +478,7 @@ int SecureSocket::secureAccept(int socket)
 int SecureSocket::secureConnect(int socket)
 {
 
-  std::string certDir =
-      deskflow::string::sprintf("%s/%s/%s", ARCH->getProfileDirectory().c_str(), kSslDir, kCertificateFilename);
+  std::string certDir = Settings::value(Settings::Security::Certificate).toString().toStdString();
 
   if (!loadCertificates(certDir)) {
     LOG((CLOG_ERR "could not load client certificates"));
@@ -489,7 +486,7 @@ int SecureSocket::secureConnect(int socket)
     return -1;
   }
 
-  std::lock_guard<std::mutex> ssl_lock{ssl_mutex_};
+  std::lock_guard ssl_lock{ssl_mutex_};
 
   createSSL();
 
@@ -524,9 +521,7 @@ int SecureSocket::secureConnect(int socket)
   retry = 0;
   // No error, set ready, process and return ok
   m_secureReady = true;
-  std::string dbDir = deskflow::string::sprintf(
-      "%s/%s/%s", ARCH->getProfileDirectory().c_str(), kSslDir, kFingerprintTrustedServersFilename
-  );
+  std::string dbDir = Settings::tlsTrustedServersDb().toStdString().c_str();
   if (verifyCertFingerprint(dbDir)) {
     LOG((CLOG_INFO "connected to secure socket"));
     if (!showCertificate()) {

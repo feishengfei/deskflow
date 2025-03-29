@@ -6,7 +6,8 @@
 
 #include "ClientConnection.h"
 
-#include "messages.h"
+#include "Messages.h"
+#include "common/Settings.h"
 
 #include <QHostAddress>
 #include <QMessageBox>
@@ -57,7 +58,7 @@ void ClientConnection::showMessage(const QString &logLine)
 
   Q_EMIT messageShowing();
 
-  const auto address = m_appConfig.serverHostname();
+  const auto address = Settings::value(Settings::Client::RemoteHost).toString();
 
   if (logLine.contains("server already has a connected client with our name")) {
     m_deps->showError(m_pParent, AlreadyConnected, address);

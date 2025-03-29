@@ -8,10 +8,9 @@
 
 #pragma once
 
-#include "common/common.h"
-#include <string>
+#include "common/Common.h"
 
-#include <stdarg.h>
+#include <string>
 #include <vector>
 
 namespace deskflow {
@@ -45,18 +44,6 @@ std::string vformat(const char *fmt, va_list);
 Equivalent to sprintf() except the result is returned as a String.
 */
 std::string sprintf(const char *fmt, ...);
-
-//! Find and replace all
-/*!
-Finds \c find inside \c subject and replaces it with \c replace
-*/
-void findReplaceAll(std::string &subject, const std::string &find, const std::string &replace);
-
-//! Remove file extension
-/*!
-Finds the last dot and remove all characters from the dot to the end
-*/
-std::string removeFileExt(std::string filename);
 
 //! Convert into hexdecimal
 /*!
@@ -94,12 +81,6 @@ Convert each character in \c subject to uppercase
 */
 void uppercase(std::string &subject);
 
-//! Remove all specific char in suject
-/*!
-Remove all specific \c c in \c suject
-*/
-void removeChar(std::string &subject, const char c);
-
 //! Convert a size type to a string
 /*!
 Convert an size type to a string
@@ -111,12 +92,6 @@ std::string sizeTypeToString(size_t n);
 Convert an a \c string to an size type
 */
 size_t stringToSizeType(std::string string);
-
-//! Split a string into substrings
-/*!
-Split a \c string that separated by a \c c into substrings
-*/
-std::vector<std::string> splitString(std::string string, const char c);
 
 //! Case-insensitive comparisons
 /*!
@@ -136,9 +111,6 @@ public:
 
   //! Returns true iff \c a is lexicographically less than \c b
   static bool cmpLess(const std::string::value_type &a, const std::string::value_type &b);
-
-  //! Returns true iff \c a is lexicographically equal to \c b
-  static bool cmpEqual(const std::string::value_type &a, const std::string::value_type &b);
 };
 
 } // namespace string

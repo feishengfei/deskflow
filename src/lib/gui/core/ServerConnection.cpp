@@ -7,8 +7,10 @@
 #include "ServerConnection.h"
 
 #include "ServerMessage.h"
-#include "gui/config/ServerConfigDialogState.h"
-#include "messages.h"
+
+#include "common/Settings.h"
+
+#include "Messages.h"
 
 #include <QMessageBox>
 #include <QPushButton>
@@ -30,14 +32,9 @@ messages::NewClientPromptResult ServerConnection::Deps::showNewClientPrompt(
 // ServerConnection
 //
 
-ServerConnection::ServerConnection(
-    QWidget *parent, IAppConfig &appConfig, IServerConfig &serverConfig,
-    const config::ServerConfigDialogState &serverConfigDialogState, std::shared_ptr<Deps> deps
-)
+ServerConnection::ServerConnection(QWidget *parent, IServerConfig &serverConfig, std::shared_ptr<Deps> deps)
     : m_pParent(parent),
-      m_appConfig(appConfig),
       m_serverConfig(serverConfig),
-      m_serverConfigDialogState(serverConfigDialogState),
       m_pDeps(deps)
 {
 }
@@ -55,12 +52,12 @@ void ServerConnection::handleLogLine(const QString &logLine)
     return;
   }
 
-  if (m_serverConfigDialogState.isVisible()) {
+  if (Settings::value(Settings::Server::ConfigVisible).toBool()) {
     qDebug("server config dialog visible, skipping new client prompt");
     return;
   }
 
-  if (m_appConfig.useExternalConfig()) {
+  if (Settings::value(Settings::Server::ExternalConfig).toBool()) {
     qDebug("external config enabled, skipping new client prompt");
     return;
   }
@@ -94,8 +91,9 @@ void ServerConnection::handleNewClient(const QString &clientName)
   Q_EMIT messageShowing();
 
   m_messageShowing = true;
-  const auto result =
-      m_pDeps->showNewClientPrompt(m_pParent, clientName, m_appConfig.tlsEnabled() && m_appConfig.requireClientCerts());
+  const bool tlsEnabled = Settings::value(Settings::Security::TlsEnabled).toBool();
+  const bool requireCerts = Settings::value(Settings::Security::CheckPeers).toBool();
+  const auto result = m_pDeps->showNewClientPrompt(m_pParent, clientName, tlsEnabled && requireCerts);
   m_messageShowing = false;
 
   if (result == Add) {

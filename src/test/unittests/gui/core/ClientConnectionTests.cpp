@@ -4,9 +4,8 @@
  * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
+#include "common/Settings.h"
 #include "gui/core/ClientConnection.h"
-
-#include "shared/gui/mocks/AppConfigMock.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -34,11 +33,10 @@ class ClientConnectionTests : public testing::Test
 public:
   ClientConnectionTests()
   {
-    ON_CALL(m_appConfig, serverHostname()).WillByDefault(testing::ReturnRef(stub));
+    Settings::setValue(Settings::Client::RemoteHost, stub);
   }
 
   std::shared_ptr<DepsMock> m_pDeps = std::make_shared<NiceMock<DepsMock>>();
-  NiceMock<AppConfigMock> m_appConfig;
 
 private:
   const QString stub = "stub";
@@ -46,21 +44,25 @@ private:
 
 TEST_F(ClientConnectionTests, handleLogLine_alreadyConnected_showError)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
+  ClientConnection clientConnection(nullptr, m_pDeps);
+
   const QString serverName = "test server";
-  ON_CALL(m_appConfig, serverHostname()).WillByDefault(testing::ReturnRef(serverName));
+  Settings::setValue(Settings::Client::RemoteHost, serverName);
 
   EXPECT_CALL(*m_pDeps, showError(_, AlreadyConnected, serverName));
 
-  clientConnection.handleLogLine("failed to connect to server\n"
-                                 "server already has a connected client with our name");
+  clientConnection.handleLogLine(
+      "failed to connect to server\n"
+      "server already has a connected client with our name"
+  );
 }
 
 TEST_F(ClientConnectionTests, handleLogLine_withHostname_showError)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
-  const QString serverName = "test-hostname";
-  ON_CALL(m_appConfig, serverHostname()).WillByDefault(testing::ReturnRef(serverName));
+  ClientConnection clientConnection(nullptr, m_pDeps);
+
+  const QString serverName = "test hostname";
+  Settings::setValue(Settings::Client::RemoteHost, serverName);
 
   EXPECT_CALL(*m_pDeps, showError(_, HostnameError, serverName));
 
@@ -69,9 +71,10 @@ TEST_F(ClientConnectionTests, handleLogLine_withHostname_showError)
 
 TEST_F(ClientConnectionTests, handleLogLine_withIpAddress_showError)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
+  ClientConnection clientConnection(nullptr, m_pDeps);
+
   const QString serverName = "1.1.1.1";
-  ON_CALL(m_appConfig, serverHostname()).WillByDefault(testing::ReturnRef(serverName));
+  Settings::setValue(Settings::Client::RemoteHost, serverName);
 
   EXPECT_CALL(*m_pDeps, showError(_, GenericError, serverName));
 
@@ -80,7 +83,7 @@ TEST_F(ClientConnectionTests, handleLogLine_withIpAddress_showError)
 
 TEST_F(ClientConnectionTests, handleLogLine_messageShown_shouldNotShowAgain)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
+  ClientConnection clientConnection(nullptr, m_pDeps);
 
   clientConnection.handleLogLine("failed to connect to server");
 
@@ -91,17 +94,19 @@ TEST_F(ClientConnectionTests, handleLogLine_messageShown_shouldNotShowAgain)
 
 TEST_F(ClientConnectionTests, handleLogLine_serverRefusedClient_shouldNotShowError)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
+  ClientConnection clientConnection(nullptr, m_pDeps);
 
   EXPECT_CALL(*m_pDeps, showError(_, _, _)).Times(0);
 
-  clientConnection.handleLogLine("failed to connect to server\n"
-                                 "server refused client with our name");
+  clientConnection.handleLogLine(
+      "failed to connect to server\n"
+      "server refused client with our name"
+  );
 }
 
 TEST_F(ClientConnectionTests, handleLogLine_connected_shouldPreventFutureError)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
+  ClientConnection clientConnection(nullptr, m_pDeps);
   clientConnection.handleLogLine("connected to server");
 
   EXPECT_CALL(*m_pDeps, showError(_, _, _)).Times(0);
@@ -111,7 +116,7 @@ TEST_F(ClientConnectionTests, handleLogLine_connected_shouldPreventFutureError)
 
 TEST_F(ClientConnectionTests, handleLogLine_otherMessage_shouldNotShowError)
 {
-  ClientConnection clientConnection(nullptr, m_appConfig, m_pDeps);
+  ClientConnection clientConnection(nullptr, m_pDeps);
 
   EXPECT_CALL(*m_pDeps, showError(_, _, _)).Times(0);
 

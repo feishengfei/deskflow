@@ -37,7 +37,7 @@ class MSWindowsWatchdog
   };
 
 public:
-  explicit MSWindowsWatchdog(bool foreground);
+  explicit MSWindowsWatchdog(bool foreground, FileLogOutputter &fileLogOutputter);
   ~MSWindowsWatchdog() = default;
 
   /**
@@ -60,15 +60,6 @@ public:
    */
   bool isProcessRunning();
 
-  /**
-   * @brief Set the file log outputter.
-   *
-   * Outputter is not adopted by the watchdog, so the caller must manage the memory.
-   *
-   * Standard out/error from the launched core process is written to the file log outputter.
-   */
-  void setFileLogOutputter(FileLogOutputter *outputter);
-
 private:
   /**
    * @brief Monitor the process state and start/stop the process as necessary.
@@ -79,11 +70,6 @@ private:
    * @brief Monitor the process standard out/error and write to the file log outputter.
    */
   void outputLoop(void *);
-
-  /**
-   * @brief Stops any core processes which were not started by the watchdog.
-   */
-  void shutdownExistingProcesses();
 
   /**
    * @brief Duplicates the process token for the given process.
@@ -126,11 +112,6 @@ private:
   void initSasFunc();
 
   /**
-   * @brief Send a SAS (Secure Attention Sequence) for Ctrl+Alt+Del emulation.
-   */
-  void sendSas() const;
-
-  /**
    * @brief Re-run the process to get the active desktop name.
    *
    * It is necessary to run a utility process because the daemon runs in session 0, which does not
@@ -141,20 +122,33 @@ private:
   std::string runActiveDesktopUtility();
 
   /**
+   * @brief Allows the SendSAS function to be called from other processes.
+   *
+   * SendSAS sends a SAS (Secure Attention Sequence) for Ctrl+Alt+Del emulation.
+   */
+  void sasLoop(void *);
+
+  /**
    * @brief Convert the process state enum to a string (useful for logging).
    */
   static std::string processStateToString(ProcessState state);
 
+  /**
+   * @brief Stops any core processes which were not started by the watchdog.
+   */
+  static void shutdownExistingProcesses();
+
 private:
-  Thread *m_thread = nullptr;
   bool m_running = true;
+  std::unique_ptr<Thread> m_mainThread;
+  std::unique_ptr<Thread> m_outputThread;
+  std::unique_ptr<Thread> m_sasThread;
   HANDLE m_outputWritePipe = nullptr;
   HANDLE m_outputReadPipe = nullptr;
-  Thread *m_outputThread = nullptr;
   bool m_elevateProcess = false;
   MSWindowsSession m_session;
   int m_startFailures = 0;
-  FileLogOutputter *m_fileLogOutputter = nullptr;
+  FileLogOutputter &m_fileLogOutputter;
   bool m_foreground = false;
   std::string m_activeDesktop = "";
   std::unique_ptr<deskflow::platform::MSWindowsProcess> m_process;
