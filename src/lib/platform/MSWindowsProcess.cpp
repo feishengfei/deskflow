@@ -90,7 +90,7 @@ DWORD MSWindowsProcess::waitForExit()
 {
   const auto kMaxWaitMilliseconds = 10000;
 
-  LOG_INFO("waiting for process to exit, pid: %lu", m_info.dwProcessId);
+  LOG_DEBUG("waiting for process to exit, pid: %lu", m_info.dwProcessId);
   if (WaitForSingleObject(m_info.hProcess, kMaxWaitMilliseconds) != WAIT_OBJECT_0) {
     LOG_ERR("process did not exit within the expected time");
     TerminateProcess(m_info.hProcess, 1);
@@ -122,7 +122,7 @@ void MSWindowsProcess::shutdown(HANDLE handle, DWORD pid, int timeout)
   LOG_DEBUG("shutting down process %d", pid);
 
   LOG_DEBUG("sending close event to close process gracefully");
-  HANDLE hCloseEvent = OpenEvent(EVENT_MODIFY_STATE, FALSE, deskflow::common::kCloseEventName);
+  HANDLE hCloseEvent = OpenEvent(EVENT_MODIFY_STATE, FALSE, kCloseEventName);
   if (hCloseEvent != nullptr) { // NOSONAR -- Readability
     SetEvent(hCloseEvent);
     CloseHandle(hCloseEvent);

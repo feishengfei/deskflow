@@ -12,8 +12,8 @@
 #include "base/Event.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
-#include "base/log_outputters.h"
-#include "common/common.h"
+#include "base/LogOutputters.h"
+#include "common/Constants.h"
 #include "deskflow/App.h"
 #include "deskflow/ArgsBase.h"
 #include "deskflow/Screen.h"
@@ -24,10 +24,6 @@
 #include <Windows.h>
 #include <conio.h>
 #include <memory>
-
-#if HAVE_WINTOAST
-#include "wintoastlib.h"
-#endif
 
 AppUtilWindows::AppUtilWindows(IEventQueue *events) : m_events(events), m_exitMode(kExitModeNormal)
 {
@@ -40,7 +36,7 @@ AppUtilWindows::AppUtilWindows(IEventQueue *events) : m_events(events), m_exitMo
   // Waiting for the event loop start prevents race condition in fast fail scenario,
   // where the dtor is called just before the event loop starts.
   LOG_DEBUG("waiting for event thread to start");
-  std::unique_lock<std::mutex> lock(m_eventThreadStartedMutex);
+  std::unique_lock lock(m_eventThreadStartedMutex);
   m_eventThreadStartedCond.wait(lock, [this] { return m_eventThreadRunning; });
   LOG_DEBUG("event thread started");
 }
@@ -190,76 +186,9 @@ HKL AppUtilWindows::getCurrentKeyboardLayout() const
   return layout;
 }
 
-#if HAVE_WINTOAST
-class WinToastHandler : public WinToastLib::IWinToastHandler
-{
-public:
-  WinToastHandler()
-  {
-  }
-  // Public interfaces
-  void toastActivated() const override
-  {
-  }
-  void toastActivated(int actionIndex) const override
-  {
-  }
-  void toastDismissed(WinToastDismissalReason state) const override
-  {
-  }
-  void toastFailed() const override
-  {
-  }
-};
-#endif
-
-void AppUtilWindows::showNotification(const std::string &title, const std::string &text) const
-{
-#if HAVE_WINTOAST
-  LOG((CLOG_INFO "showing notification, title=\"%s\", text=\"%s\"", title.c_str(), text.c_str()));
-  if (!WinToastLib::WinToast::isCompatible()) {
-    LOG((CLOG_INFO "this system does not support toast notifications"));
-    return;
-  }
-  if (!WinToastLib::WinToast::instance()->isInitialized()) {
-    WinToastLib::WinToast::instance()->setAppName(L""
-                                                  "Deskflow");
-    const auto aumi = WinToastLib::WinToast::configureAUMI(
-        L""
-        "Deskflow Developers",
-        L""
-        "Deskflow",
-        L""
-        "Deskflow",
-        L"1.14.1+"
-    );
-    WinToastLib::WinToast::instance()->setAppUserModelId(aumi);
-
-    if (!WinToastLib::WinToast::instance()->initialize()) {
-      LOG((CLOG_WARN "failed to initialize toast notifications"));
-      return;
-    }
-  }
-
-  WinToastLib::WinToast::WinToastError error;
-  auto handler = std::make_unique<WinToastHandler>();
-  WinToastLib::WinToastTemplate templ = WinToastLib::WinToastTemplate(WinToastLib::WinToastTemplate::Text02);
-  templ.setTextField(std::wstring(title.begin(), title.end()), WinToastLib::WinToastTemplate::FirstLine);
-  templ.setTextField(std::wstring(text.begin(), text.end()), WinToastLib::WinToastTemplate::SecondLine);
-
-  const bool launched = WinToastLib::WinToast::instance()->showToast(templ, handler.get(), &error);
-  if (!launched) {
-    LOG((CLOG_WARN "failed to show toast notification, error code: %d", error));
-    return;
-  }
-#else
-  LOG((CLOG_INFO "toast notifications are not supported"));
-#endif
-}
-
 void AppUtilWindows::eventLoop()
 {
-  HANDLE hCloseEvent = CreateEventA(nullptr, TRUE, FALSE, deskflow::common::kCloseEventName);
+  HANDLE hCloseEvent = CreateEventA(nullptr, TRUE, FALSE, kCloseEventName);
   if (!hCloseEvent) {
     LOG_CRIT("failed to create event for windows event loop");
     throw XArch(new XArchEvalWindows());
@@ -267,7 +196,7 @@ void AppUtilWindows::eventLoop()
 
   LOG_DEBUG("windows event loop running");
   {
-    std::lock_guard<std::mutex> lock(m_eventThreadStartedMutex);
+    std::lock_guard lock(m_eventThreadStartedMutex);
     m_eventThreadRunning = true;
   }
   m_eventThreadStartedCond.notify_one();

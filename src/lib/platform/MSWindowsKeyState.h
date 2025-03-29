@@ -7,10 +7,10 @@
 
 #pragma once
 
-#include "common/stdvector.h"
 #include "deskflow/KeyState.h"
 
 #include <string>
+#include <vector>
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -170,9 +170,6 @@ protected:
 
 private:
   using GroupList = std::vector<HKL>;
-
-  // send ctrl+alt+del hotkey event on NT family
-  static void ctrlAltDelThread(void *);
 
   bool getGroups(GroupList &) const;
   void setWindowGroup(int32_t group);

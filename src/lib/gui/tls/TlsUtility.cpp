@@ -7,43 +7,46 @@
 #include "TlsUtility.h"
 
 #include "TlsCertificate.h"
-
+#include "common/Settings.h"
 #include <QFile>
 #include <QString>
 
 namespace deskflow::gui {
 
-TlsUtility::TlsUtility(const IAppConfig &appConfig) : m_appConfig(appConfig)
+TlsUtility::TlsUtility(QObject *parent) : QObject(parent)
 {
 }
 
 bool TlsUtility::isEnabled() const
 {
-  const auto &config = m_appConfig;
-  return config.tlsEnabled();
+  return Settings::value(Settings::Security::TlsEnabled).toBool();
 }
 
 bool TlsUtility::generateCertificate()
 {
-  qDebug("generating tls certificate, "
-         "all clients must trust the new fingerprint");
+  qDebug(
+      "generating tls certificate, "
+      "all clients must trust the new fingerprint"
+  );
 
   if (!isEnabled()) {
-    qCritical("unable to generate tls certificate, "
-              "tls is either not available or not enabled");
+    qCritical(
+        "unable to generate tls certificate, "
+        "tls is either not available or not enabled"
+    );
     return false;
   }
 
-  auto length = m_appConfig.tlsKeyLength();
-
-  return m_certificate.generateCertificate(m_appConfig.tlsCertPath(), length);
+  auto length = Settings::value(Settings::Security::KeySize).toInt();
+  const auto certificate = Settings::value(Settings::Security::Certificate).toString();
+  return m_certificate.generateCertificate(certificate, length);
 }
 
 bool TlsUtility::persistCertificate()
 {
   qDebug("persisting tls certificate");
 
-  if (QFile::exists(m_appConfig.tlsCertPath())) {
+  if (QFile::exists(Settings::value(Settings::Security::Certificate).toString())) {
     qDebug("tls certificate already exists");
     return true;
   }

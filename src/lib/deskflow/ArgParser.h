@@ -6,9 +6,8 @@
 
 #pragma once
 
-#include "common/stdvector.h"
-
 #include <string>
+#include <vector>
 
 namespace deskflow {
 class ArgsBase;

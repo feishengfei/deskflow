@@ -6,15 +6,16 @@
 
 #include "deskflow/DaemonApp.h"
 
-#include "arch/XArch.h"
+#include "base/IEventQueue.h"
 #include "base/Log.h"
-#include "base/log_outputters.h"
-#include "common/constants.h"
+#include "base/LogOutputters.h"
+#include "common/Settings.h"
 #include "deskflow/App.h"
+#include "deskflow/ipc/DaemonIpcServer.h"
 
 #if SYSAPI_WIN32
 
-#include "arch/win32/ArchMiscWindows.h"
+#include "arch/win32/ArchMiscWindows.h" // IWYU pragma: keep
 #include "deskflow/Screen.h"
 #include "platform/MSWindowsDebugOutputter.h"
 #include "platform/MSWindowsEventQueueBuffer.h"
@@ -27,7 +28,6 @@
 
 #include <filesystem>
 #include <iostream>
-#include <memory>
 #include <string>
 
 using namespace std;
@@ -39,75 +39,31 @@ void showHelp(int argc, char **argv) // NOSONAR - CLI args
   std::cout << "Usage: " << binName << " [-f|--foreground] [--install] [--uninstall]" << std::endl;
 }
 
-DaemonApp::DaemonApp() = default;
+DaemonApp::DaemonApp(IEventQueue &events) : m_events(events)
+{
+}
+
 DaemonApp::~DaemonApp() = default;
-
-int daemonLoop()
-{
-  DaemonApp::instance().mainLoop();
-  return kExitSuccess;
-}
-
-#if SYSAPI_WIN32
-int daemonLoop(int, const char **)
-{
-  return ArchMiscWindows::runDaemon(daemonLoop);
-}
-#elif SYSAPI_UNIX
-int daemonLoop(int, const char **)
-{
-  return daemonLoop();
-}
-#endif
-
-void DaemonApp::run()
-{
-  if (m_foreground) {
-    LOG_DEBUG("running daemon in foreground");
-    mainLoop();
-  } else {
-    LOG_DEBUG("running daemon in background (daemonizing)");
-    ARCH->daemonize(kAppName, daemonLoop);
-  }
-}
 
 void DaemonApp::saveLogLevel(const QString &logLevel) const
 {
   LOG_DEBUG("log level changed: %s", logLevel.toUtf8().constData());
   CLOG->setFilter(logLevel.toUtf8().constData());
-
-  try {
-    // saves setting for next time the daemon starts.
-    ARCH->setting("LogLevel", logLevel.toStdString());
-  } catch (XArch &e) {
-    LOG((CLOG_ERR "failed to save log level setting: %s", e.what()));
-  }
+  Settings::setValue(Settings::Daemon::LogLevel, logLevel);
 }
 
 void DaemonApp::setElevate(bool elevate)
 {
-  LOG((CLOG_DEBUG "elevate value changed: %s", elevate ? "yes" : "no"));
+  LOG_DEBUG("elevate value changed: %s", elevate ? "yes" : "no");
   m_elevate = elevate;
-
-  try {
-    // saves setting for next time the daemon starts.
-    ARCH->setting("Elevate", std::string(elevate ? "1" : "0"));
-  } catch (XArch &e) {
-    LOG((CLOG_ERR "failed to save elevate setting: %s", e.what()));
-  }
+  Settings::setValue(Settings::Daemon::Elevate, m_elevate);
 }
 
 void DaemonApp::setCommand(const QString &command)
 {
   LOG_DEBUG("service command updated");
+  Settings::setValue(Settings::Daemon::Command, command);
   m_command = command.toStdString();
-
-  try {
-    // saves setting for next time the daemon starts.
-    ARCH->setting("Command", command.toStdString());
-  } catch (XArch &e) {
-    LOG((CLOG_ERR "failed to save command setting: %s", e.what()));
-  }
 }
 
 void DaemonApp::applyWatchdogCommand() const
@@ -115,7 +71,7 @@ void DaemonApp::applyWatchdogCommand() const
   LOG_DEBUG("applying watchdog command");
 
 #if SYSAPI_WIN32
-  m_watchdog->setProcessConfig(m_command, m_elevate);
+  m_pWatchdog->setProcessConfig(m_command, m_elevate);
 #else
   LOG_ERR("applying watchdog command not implemented on this platform");
 #endif
@@ -129,141 +85,181 @@ void DaemonApp::clearWatchdogCommand()
   setCommand("");
 
 #if SYSAPI_WIN32
-  m_watchdog->setProcessConfig("", false);
+  m_pWatchdog->setProcessConfig("", false);
 #else
   LOG_ERR("clearing watchdog command not implemented on this platform");
 #endif
 }
 
-void DaemonApp::clearSettings()
+void DaemonApp::clearSettings() const
 {
   LOG_INFO("clearing daemon settings");
-  ARCH->clearSettings();
+  Settings::setValue(Settings::Daemon::Command, QVariant());
+  Settings::setValue(Settings::Daemon::Elevate, QVariant());
+  Settings::setValue(Settings::Daemon::LogFile, QVariant());
+  Settings::setValue(Settings::Daemon::LogLevel, QVariant());
 }
 
-DaemonApp::InitResult DaemonApp::init(IEventQueue *events, int argc, char **argv) // NOSONAR - CLI args
+void DaemonApp::connectIpcServer(const ipc::DaemonIpcServer *ipcServer) const
 {
-  using enum InitResult;
-
-  if (events == nullptr) {
-    throw XDeskflow("event queue not set");
-  }
-
-  m_events = events;
-
-  m_fileLogOutputter = new FileLogOutputter(logFilename().c_str()); // NOSONAR - Adopted by `Log`
-  CLOG->insert(m_fileLogOutputter);
-
-  // default log level to system setting.
-  if (string logLevel = ARCH->setting("LogLevel"); logLevel != "")
-    CLOG->setFilter(logLevel.c_str());
-
-  for (int i = 1; i < argc; ++i) {
-    string arg(argv[i]);
-
-    if (arg == "-h" || arg == "--help") {
-      showConsole();
-      showHelp(argc, argv);
-      return ShowHelp;
-    } else if (arg == "-f" || arg == "--foreground") {
-      showConsole();
-      m_foreground = true;
-    }
-#if SYSAPI_WIN32
-    else if (arg == "--install" || arg == "/install") {
-      LOG((CLOG_NOTE "installing windows daemon"));
-      ARCH->installDaemon();
-      return Installed;
-    } else if (arg == "--uninstall" || arg == "/uninstall") {
-      LOG((CLOG_NOTE "uninstalling windows daemon"));
-      try {
-        ARCH->uninstallDaemon();
-      } catch (XArch &e) {
-        std::string message = e.what();
-        if (message.find("The service has not been started") != std::string::npos) {
-          // HACK: this message happens intermittently, not sure where from but
-          // it's quite misleading for the user. they thing something has gone
-          // horribly wrong, but it's just the service manager reporting a false
-          // positive (the service has actually shut down in most cases).
-          LOG_DEBUG("ignoring service start error on uninstall: %s", message.c_str());
-        } else {
-          throw e;
-        }
-      }
-      return Uninstalled;
-    }
-#endif
-    else {
-      LOG_ERR("unknown argument: %s", arg.c_str());
-      return ArgsError;
-    }
-  }
-
-  if (!m_foreground) {
-#if SYSAPI_WIN32
-    // Only use MS debug outputter when the process is daemonized, since stdout won't be accessible
-    // in that case, but is accessible when running in the foreground.
-    CLOG->insert(new MSWindowsDebugOutputter()); // NOSONAR - Adopted by `Log`
-#endif
-  }
-
-  return StartDaemon;
+  // Use direct connection as this object is on it's own thread,
+  // and so is on a different event loop to the main Qt loop.
+  QObject::connect(
+      ipcServer, &ipc::DaemonIpcServer::logLevelChanged, this, &DaemonApp::saveLogLevel, //
+      Qt::DirectConnection
+  );
+  QObject::connect(
+      ipcServer, &ipc::DaemonIpcServer::elevateModeChanged, this, &DaemonApp::setElevate, //
+      Qt::DirectConnection
+  );
+  QObject::connect(
+      ipcServer, &ipc::DaemonIpcServer::commandChanged, this, &DaemonApp::setCommand, //
+      Qt::DirectConnection
+  );
+  QObject::connect(
+      ipcServer, &ipc::DaemonIpcServer::startProcessRequested, this, &DaemonApp::applyWatchdogCommand, //
+      Qt::DirectConnection
+  );
+  QObject::connect(
+      ipcServer, &ipc::DaemonIpcServer::stopProcessRequested, this, &DaemonApp::clearWatchdogCommand, //
+      Qt::DirectConnection
+  );
+  QObject::connect(
+      ipcServer, &ipc::DaemonIpcServer::clearSettingsRequested, this, &DaemonApp::clearSettings, //
+      Qt::DirectConnection
+  );
 }
 
-void DaemonApp::mainLoop()
+void DaemonApp::install() const
 {
-  if (m_events == nullptr) {
-    throw XDeskflow("event queue not set");
+  LOG_NOTE("installing windows daemon");
+  ARCH->installDaemon();
+}
+
+void DaemonApp::uninstall() const
+{
+  LOG_NOTE("uninstalling windows daemon");
+  ARCH->uninstallDaemon();
+}
+
+void DaemonApp::run(QThread &daemonThread)
+{
+  LOG_NOTE("starting daemon");
+
+  // Important: Move the daemon app to the daemon thread before creating any more Qt objects
+  // owned by the daemon app, as they will be created on the daemon thread.
+  moveToThread(&daemonThread);
+
+  QObject::connect(&daemonThread, &QThread::started, [this, &daemonThread]() {
+    LOG_DEBUG("daemon thread started");
+
+    if (m_foreground) {
+      LOG_DEBUG("running daemon in foreground");
+      mainLoop();
+    } else {
+      LOG_DEBUG("running daemon in background (daemonizing)");
+      ARCH->daemonize(kAppName, [this](int, const char **) { return daemonLoop(); });
+    }
+
+    daemonThread.quit();
+    LOG_DEBUG("daemon thread finished");
+  });
+
+#if SYSAPI_WIN32
+  m_pWatchdog = std::make_unique<MSWindowsWatchdog>(m_foreground, *m_pFileLogOutputter);
+
+  auto command = Settings::value(Settings::Daemon::Command).toString().toStdString();
+  bool elevate = Settings::value(Settings::Daemon::Elevate).toBool();
+  if (!command.empty()) {
+    LOG_DEBUG("using last known command: %s", command.c_str());
+    m_pWatchdog->setProcessConfig(command, elevate);
   }
+#endif
+
+  LOG_DEBUG("starting daemon thread");
+  daemonThread.start();
+}
+
+int DaemonApp::daemonLoop()
+{
+#if SYSAPI_WIN32
+  // Runs the daemon through the Windows service controller, which controls the program lifecycle.
+  return ArchMiscWindows::runDaemon([this]() { return mainLoop(); });
+#elif SYSAPI_UNIX
+  return mainLoop();
+#endif
+}
+
+int DaemonApp::mainLoop()
+{
+#if SYSAPI_WIN32
+  if (m_pWatchdog == nullptr) {
+    LOG_ERR("watchdog not initialized");
+    return kExitFailed;
+  }
+#endif
+
+  DAEMON_RUNNING(true);
 
   try {
-    DAEMON_RUNNING(true);
-
 #if SYSAPI_WIN32
-    m_watchdog = std::make_unique<MSWindowsWatchdog>(m_foreground);
-    m_watchdog->setFileLogOutputter(m_fileLogOutputter);
+    // Install the platform event queue to handle service stop events.
+    // This must be done on the same thread as the event loop, otherwise the service stop
+    // request will not add the quit event to the event queue, and the service won't stop.
+    m_events.adoptBuffer(new MSWindowsEventQueueBuffer(&m_events));
 
-    // install the platform event queue to handle service stop events.
-    m_events->adoptBuffer(new MSWindowsEventQueueBuffer(m_events));
-
-    std::string command = ARCH->setting("Command");
-    bool elevate = ARCH->setting("Elevate") == "1";
-    if (command != "") {
-      LOG_DEBUG("using last known command: %s", command.c_str());
-      m_watchdog->setProcessConfig(command, elevate);
-    }
-
-    m_watchdog->startAsync();
+    LOG_DEBUG("starting watchdog threads");
+    m_pWatchdog->startAsync();
 #endif
 
     LOG_INFO("daemon is running");
-    m_events->loop();
-    LOG_INFO("daemon is stopping");
+    m_events.loop();
+  } catch (std::exception &e) { // NOSONAR - Catching all exceptions
+    LOG((CLOG_CRIT "daemon error: %s", e.what()));
+  } catch (...) { // NOSONAR - Catching remaining exceptions
+    LOG((CLOG_CRIT "daemon unknown error"));
+  }
+
+  LOG_INFO("daemon is stopping");
 
 #if SYSAPI_WIN32
+  try {
     LOG_DEBUG("stopping process watchdog");
-    m_watchdog->stop();
+    m_pWatchdog->stop();
+  } catch (std::exception &e) { // NOSONAR - Catching all exceptions
+    LOG((CLOG_CRIT "daemon stop watchdog error: %s", e.what()));
+  } catch (...) { // NOSONAR - Catching remaining exceptions
+    LOG((CLOG_CRIT "daemon stop watchdog unknown error"));
+  }
 #endif
 
-    DAEMON_RUNNING(false);
-  } catch (std::exception &e) {
-    LOG((CLOG_CRIT "an error occurred: %s", e.what()));
-  } catch (...) {
-    LOG((CLOG_CRIT "an unknown error occurred.\n"));
-  }
+  DAEMON_RUNNING(false);
+  return kExitSuccess;
 }
 
-std::string DaemonApp::logFilename()
+QString DaemonApp::logFilename()
 {
-  string logFilename;
-  logFilename = ARCH->setting("LogFilename");
-  if (logFilename.empty()) {
-    logFilename = ARCH->getLogDirectory();
-    logFilename.append("/");
-    logFilename.append(kDaemonLogFilename);
-  }
+  return Settings::value(Settings::Daemon::LogFile).toString();
+}
 
-  return logFilename;
+void DaemonApp::setForeground()
+{
+  m_foreground = true;
+  showConsole();
+}
+
+void DaemonApp::initLogging()
+{
+#if SYSAPI_WIN32
+  if (!m_foreground) {
+    // Only use MS debug outputter when the process is daemonized, since stdout won't be accessible
+    // in that case, but is accessible when running in the foreground.
+    CLOG->insert(new MSWindowsDebugOutputter()); // NOSONAR - Adopted by `Log`
+  }
+#endif
+
+  m_pFileLogOutputter = new FileLogOutputter(logFilename().toStdString().c_str()); // NOSONAR - Adopted by `Log`
+  CLOG->insert(m_pFileLogOutputter);
 }
 
 void DaemonApp::showConsole()

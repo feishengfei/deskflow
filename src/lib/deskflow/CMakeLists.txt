@@ -41,11 +41,6 @@ else()
   message(STATUS "tomlplusplus INC DIR: ${tomlPP_inc_dir}")
 endif()
 
-if (WIN32)
-  find_package(unofficial-wintoast CONFIG REQUIRED)
-  set(wintoast-lib unofficial::wintoast::wintoast)
-endif()
-
 ####################Start Making Library#########################
 set(lib_name app)
 
@@ -82,7 +77,7 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   ClientApp.h
   ClientArgs.cpp
   ClientArgs.h
-  clipboard_types.h
+  ClipboardTypes.h
   Clipboard.cpp
   Clipboard.h
   ClipboardChunk.cpp
@@ -113,20 +108,20 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   IScreen.h
   IScreenSaver.h
   ISecondaryScreen.h
-  key_types.cpp
-  key_types.h
+  KeyTypes.cpp
+  KeyTypes.h
   KeyMap.cpp
   KeyMap.h
   KeyState.cpp
   KeyState.h
-  mouse_types.h
-  option_types.h
+  MouseTypes.h
+  OptionTypes.h
   PacketStreamFilter.cpp
   PacketStreamFilter.h
   PlatformScreen.cpp
   PlatformScreen.h
-  protocol_types.cpp
-  protocol_types.h
+  ProtocolTypes.cpp
+  ProtocolTypes.h
   ProtocolUtil.cpp
   ProtocolUtil.h
   Screen.cpp
@@ -147,11 +142,10 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   ipc/DaemonIpcServer.h
 )
 
-target_link_libraries(${lib_name} PRIVATE Qt6::Core Qt6::Network)
+target_link_libraries(${lib_name} PUBLIC Qt6::Core Qt6::Network)
 
 if(WIN32)
-    target_compile_definitions(${lib_name} PUBLIC HAVE_WINTOAST)
-    target_link_libraries(${lib_name} PRIVATE ${cli11_lib} ${tomlPP_lib} ${wintoast-lib})
+    target_link_libraries(${lib_name} PRIVATE ${cli11_lib} ${tomlPP_lib})
 endif()
 
 target_include_directories(
@@ -177,13 +171,6 @@ if(UNIX)
   )
 
   if(NOT APPLE)
-    target_link_libraries(${lib_name} PRIVATE pugixml)
-
-    find_package(PkgConfig)
-    if(PKG_CONFIG_FOUND)
-      target_link_libraries(${lib_name} 
-      PRIVATE
-      PkgConfig::lib_glib PkgConfig::lib_gdkpixbuf PkgConfig::lib_notify)
-    endif()
+    target_link_libraries(${lib_name} PRIVATE Qt6::Xml)
   endif()
 endif()

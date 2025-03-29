@@ -7,9 +7,8 @@
 
 #include "TlsCertificate.h"
 
-#include "base/finally.h"
-#include "common/constants.h"
-#include "gui/core/CoreTool.h"
+#include "base/FinalAction.h"
+#include "common/Settings.h"
 #include "net/FingerprintData.h"
 #include "net/FingerprintDatabase.h"
 #include "net/SecureUtils.h"
@@ -25,10 +24,6 @@
 
 TlsCertificate::TlsCertificate(QObject *parent) : QObject(parent)
 {
-  CoreTool coreTool;
-  m_profileDir = coreTool.getProfileDir();
-  if (m_profileDir.isEmpty())
-    qCritical() << "unable to get profile dir";
 }
 
 bool TlsCertificate::generateCertificate(const QString &path, int keyLength)
@@ -60,7 +55,7 @@ bool TlsCertificate::generateFingerprint(const QString &certificateFilename)
     deskflow::FingerprintDatabase db;
     db.addTrusted(deskflow::pemFileCertFingerprint(certPath, deskflow::FingerprintType::SHA1));
     db.addTrusted(deskflow::pemFileCertFingerprint(certPath, deskflow::FingerprintType::SHA256));
-    db.write(QStringLiteral("%1/%2").arg(getTlsDir(), kFingerprintLocalFilename).toStdString());
+    db.write(QStringLiteral("%1/%2").arg(Settings::tlsLocalDb()).toStdString());
 
     qDebug("tls fingerprint generated");
     return true;
@@ -77,12 +72,7 @@ int TlsCertificate::getCertKeyLength(const QString &path)
 
 QString TlsCertificate::getCertificatePath() const
 {
-  return QStringLiteral("%1/%2/%3").arg(m_profileDir, kSslDir, kCertificateFilename);
-}
-
-QString TlsCertificate::getTlsDir() const
-{
-  return QStringLiteral("%1/%2").arg(m_profileDir, kSslDir);
+  return QStringLiteral("%1/%2").arg(Settings::tlsDir(), kTlsCertificateFilename);
 }
 
 bool TlsCertificate::isCertificateValid(const QString &path)

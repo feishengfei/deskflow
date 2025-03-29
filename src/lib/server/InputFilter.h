@@ -7,12 +7,13 @@
 
 #pragma once
 
-#include "common/stdmap.h"
-#include "common/stdset.h"
 #include "deskflow/IPlatformScreen.h"
-#include "deskflow/key_types.h"
-#include "deskflow/mouse_types.h"
-#include "deskflow/protocol_types.h"
+#include "deskflow/KeyTypes.h"
+#include "deskflow/MouseTypes.h"
+#include "deskflow/ProtocolTypes.h"
+
+#include <map>
+#include <set>
 
 class PrimaryClient;
 class Event;

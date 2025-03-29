@@ -11,8 +11,9 @@
 #include "base/EventTypes.h"
 #include "base/IEventQueue.h"
 #include "common/IInterface.h"
-#include "common/stdset.h"
-#include "deskflow/key_types.h"
+#include "deskflow/KeyTypes.h"
+
+#include <set>
 
 //! Key state interface
 /*!

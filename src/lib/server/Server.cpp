@@ -12,17 +12,16 @@
 #include "base/Log.h"
 #include "base/TMethodEventJob.h"
 #include "base/TMethodJob.h"
-#include "common/stdexcept.h"
 #include "deskflow/AppUtil.h"
 #include "deskflow/DropHelper.h"
 #include "deskflow/FileChunk.h"
 #include "deskflow/IPlatformScreen.h"
+#include "deskflow/OptionTypes.h"
 #include "deskflow/PacketStreamFilter.h"
+#include "deskflow/ProtocolTypes.h"
 #include "deskflow/Screen.h"
 #include "deskflow/StreamChunker.h"
 #include "deskflow/XDeskflow.h"
-#include "deskflow/option_types.h"
-#include "deskflow/protocol_types.h"
 #include "mt/Thread.h"
 #include "net/TCPSocket.h"
 #include "server/ClientListener.h"
@@ -35,6 +34,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <stdexcept>
 
 using namespace deskflow::server;
 
@@ -173,8 +173,8 @@ Server::Server(
         new TMethodEventJob<Server>(this, &Server::handleFileChunkSendingEvent)
     );
     m_events->adoptHandler(
-        m_events->forFile().fileRecieveCompleted(), this,
-        new TMethodEventJob<Server>(this, &Server::handleFileRecieveCompletedEvent)
+        m_events->forFile().fileReceiveCompleted(), this,
+        new TMethodEventJob<Server>(this, &Server::handleFileReceiveCompletedEvent)
     );
   }
 
@@ -1453,9 +1453,9 @@ void Server::handleFileChunkSendingEvent(const Event &event, void *)
   onFileChunkSending(event.getDataObject());
 }
 
-void Server::handleFileRecieveCompletedEvent(const Event &event, void *)
+void Server::handleFileReceiveCompletedEvent(const Event &event, void *)
 {
-  onFileRecieveCompleted();
+  onFileReceiveCompleted();
 }
 
 void Server::onClipboardChanged(BaseClientProxy *sender, ClipboardID id, uint32_t seqNum)
@@ -1986,7 +1986,7 @@ void Server::onFileChunkSending(const void *data)
   m_active->fileChunkSending(chunk->m_chunk[0], &chunk->m_chunk[1], chunk->m_dataSize);
 }
 
-void Server::onFileRecieveCompleted()
+void Server::onFileReceiveCompleted()
 {
   if (isReceivedFileSizeValid()) {
     auto method = new TMethodJob<Server>(this, &Server::writeToDropDirThread);

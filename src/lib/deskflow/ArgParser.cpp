@@ -16,6 +16,8 @@
 #include <VersionHelpers.h>
 #endif
 
+#include <QFileInfo>
+
 deskflow::ArgsBase *ArgParser::m_argsBase = nullptr;
 
 ArgParser::ArgParser(App *app) : m_app(app)
@@ -215,10 +217,6 @@ bool ArgParser::parseGenericArgs(int argc, const char *const *argv, int &i)
     }
   } else if (isArg(i, argc, argv, nullptr, "--enable-crypto")) {
     argsBase().m_enableCrypto = true;
-  } else if (isArg(i, argc, argv, nullptr, "--profile-dir", 1)) {
-    argsBase().m_profileDirectory = argv[++i];
-  } else if (isArg(i, argc, argv, nullptr, "--plugin-dir", 1)) {
-    argsBase().m_pluginDirectory = argv[++i];
   } else if (isArg(i, argc, argv, nullptr, "--tls-cert", 1)) {
     argsBase().m_tlsCertFile = argv[++i];
   } else if (isArg(i, argc, argv, nullptr, "--prevent-sleep")) {
@@ -392,7 +390,7 @@ ArgParser::assembleCommand(std::vector<std::string> &argsArray, std::string igno
 void ArgParser::updateCommonArgs(const char *const *argv)
 {
   argsBase().m_name = ARCH->getHostName();
-  argsBase().m_pname = ARCH->getBasename(argv[0]);
+  argsBase().m_pname = QFileInfo(argv[0]).fileName().toLocal8Bit().constData();
 }
 
 bool ArgParser::checkUnexpectedArgs()

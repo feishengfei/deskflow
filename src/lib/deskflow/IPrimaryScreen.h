@@ -10,8 +10,8 @@
 #include "base/Event.h"
 #include "base/EventTypes.h"
 #include "common/IInterface.h"
-#include "deskflow/key_types.h"
-#include "deskflow/mouse_types.h"
+#include "deskflow/KeyTypes.h"
+#include "deskflow/MouseTypes.h"
 
 //! Primary screen interface
 /*!

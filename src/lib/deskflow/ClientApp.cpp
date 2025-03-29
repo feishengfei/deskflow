@@ -13,17 +13,17 @@
 #include "base/Log.h"
 #include "base/TMethodEventJob.h"
 #include "client/Client.h"
-#include "common/constants.h"
+#include "common/Constants.h"
 #include "deskflow/ArgParser.h"
 #include "deskflow/ClientArgs.h"
+#include "deskflow/ProtocolTypes.h"
 #include "deskflow/Screen.h"
 #include "deskflow/XScreen.h"
-#include "deskflow/protocol_types.h"
 #include "net/NetworkAddress.h"
 #include "net/SocketMultiplexer.h"
 #include "net/TCPSocketFactory.h"
 #include "net/XSocket.h"
-#include "platform/wayland.h"
+#include "platform/Wayland.h"
 
 #if SYSAPI_WIN32
 #include "arch/win32/ArchMiscWindows.h"
@@ -32,6 +32,8 @@
 #if WINAPI_MSWINDOWS
 #include "platform/MSWindowsScreen.h"
 #endif
+
+#include <QFileInfo> // Must include before XWindowsScreen to avoid conflicts with xlib.h
 
 #if WINAPI_XWINDOWS
 #include "platform/XWindowsScreen.h"
@@ -47,7 +49,7 @@
 #endif
 
 #if defined(WINAPI_XWINDOWS) or defined(WINAPI_LIBEI)
-#include "platform/wayland.h"
+#include "platform/Wayland.h"
 #endif
 
 #if defined(MAC_OS_X_VERSION_10_7)
@@ -504,7 +506,7 @@ int ClientApp::runInner(int argc, char **argv, StartupFunc startup)
 {
   // general initialization
   m_serverAddress = new NetworkAddress;
-  args().m_pname = ARCH->getBasename(argv[0]);
+  args().m_pname = QFileInfo(argv[0]).fileName().toLocal8Bit().constData();
 
   int result;
   try {

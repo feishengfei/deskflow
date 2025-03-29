@@ -9,15 +9,15 @@
 
 #include "base/String.h"
 #include "base/XBase.h"
-#include "common/stdmap.h"
-#include "common/stdset.h"
 #include "deskflow/IPlatformScreen.h"
-#include "deskflow/option_types.h"
-#include "deskflow/protocol_types.h"
+#include "deskflow/OptionTypes.h"
+#include "deskflow/ProtocolTypes.h"
 #include "net/NetworkAddress.h"
 #include "server/InputFilter.h"
 
 #include <iosfwd>
+#include <map>
+#include <set>
 
 namespace deskflow::server {
 class Config;
@@ -563,7 +563,7 @@ class XConfigRead : public XBase
 public:
   XConfigRead(const ConfigReadContext &context, const std::string &);
   XConfigRead(const ConfigReadContext &context, const char *errorFmt, const std::string &arg);
-  virtual ~XConfigRead() _NOEXCEPT;
+  virtual ~XConfigRead() throw();
 
 protected:
   // XBase overrides

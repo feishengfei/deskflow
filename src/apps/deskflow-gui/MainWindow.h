@@ -18,9 +18,6 @@
 
 #include "ServerConfig.h"
 #include "VersionChecker.h"
-#include "gui/config/AppConfig.h"
-#include "gui/config/ConfigScopes.h"
-#include "gui/config/ServerConfigDialogState.h"
 #include "gui/core/ClientConnection.h"
 #include "gui/core/CoreProcess.h"
 #include "gui/core/ServerConnection.h"
@@ -59,7 +56,7 @@ class DaemonIpcClient;
 
 class MainWindow : public QMainWindow
 {
-  using CoreMode = deskflow::gui::CoreProcess::Mode;
+  using CoreMode = Settings::CoreMode;
   using CoreProcess = deskflow::gui::CoreProcess;
 
   Q_OBJECT
@@ -75,7 +72,7 @@ public:
   };
 
 public:
-  explicit MainWindow(deskflow::gui::ConfigScopes &configScopes, AppConfig &appConfig);
+  explicit MainWindow();
   ~MainWindow() override;
 
   CoreMode coreMode() const
@@ -100,8 +97,8 @@ private:
 
   void firstShown();
 
-  void configScopesSaving();
-  void appConfigTlsChanged();
+  void settingsChanged(const QString &key = QString());
+  void serverConfigSaving();
   void coreProcessStarting();
   void coreProcessError(CoreProcess::Error error);
   void coreConnectionStateChanged(CoreProcess::ConnectionState state);
@@ -117,9 +114,7 @@ private:
   void openSettings();
   void startCore();
   void stopCore();
-  bool saveConfig();
-  void testFatalError() const;
-  void testCriticalError() const;
+  bool saveServerConfig();
   void resetCore();
 
   void showMyFingerprint();
@@ -131,14 +126,6 @@ private:
   std::unique_ptr<Ui::MainWindow> ui;
 
   void updateSize();
-  AppConfig &appConfig()
-  {
-    return m_appConfig;
-  }
-  AppConfig const &appConfig() const
-  {
-    return m_appConfig;
-  }
   void createMenuBar();
   void setupTrayIcon();
   void applyConfig();
@@ -172,14 +159,6 @@ private:
   void showHostNameEditor();
   void setHostName();
 
-  QString getTlsPath();
-
-  /**
-   * @brief localFingerprintDb
-   * @return The path to the local fingerprint file
-   */
-  QString localFingerprintDb();
-
   /**
    * @brief trustedFingerprintDb get the fingerprintDb for the trusted clients or trusted servers.
    * @return The path to the trusted fingerprint file
@@ -195,11 +174,8 @@ private:
 
   VersionChecker m_versionChecker;
   bool m_secureSocket = false;
-  deskflow::gui::config::ServerConfigDialogState m_serverConfigDialogState;
   bool m_saveOnExit = true;
   deskflow::gui::core::WaylandWarnings m_waylandWarnings;
-  deskflow::gui::ConfigScopes &m_configScopes;
-  AppConfig &m_appConfig;
   ServerConfig m_serverConfig;
   deskflow::gui::CoreProcess m_coreProcess;
   deskflow::gui::ServerConnection m_serverConnection;
@@ -225,10 +201,7 @@ private:
   QAction *m_actionQuit = nullptr;
   QAction *m_actionTrayQuit = nullptr;
   QAction *m_actionRestore = nullptr;
-  QAction *m_actionSave = nullptr;
   QAction *m_actionSettings = nullptr;
   QAction *m_actionStartCore = nullptr;
   QAction *m_actionStopCore = nullptr;
-  QAction *m_actionTestCriticalError = nullptr;
-  QAction *m_actionTestFatalError = nullptr;
 };

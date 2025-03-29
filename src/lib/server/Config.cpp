@@ -8,16 +8,16 @@
 #include "server/Config.h"
 
 #include "base/IEventQueue.h"
-#include "common/stdistream.h"
-#include "common/stdostream.h"
 #include "deskflow/KeyMap.h"
+#include "deskflow/KeyTypes.h"
+#include "deskflow/OptionTypes.h"
 #include "deskflow/XDeskflow.h"
-#include "deskflow/key_types.h"
-#include "deskflow/option_types.h"
 #include "net/XSocket.h"
 #include "server/Server.h"
 
 #include <cstdlib>
+#include <istream>
+#include <ostream>
 
 using namespace deskflow::string;
 
@@ -2114,7 +2114,7 @@ XConfigRead::XConfigRead(const ConfigReadContext &context, const char *errorFmt,
   // do nothing
 }
 
-XConfigRead::~XConfigRead() _NOEXCEPT
+XConfigRead::~XConfigRead() throw()
 {
   // do nothing
 }
