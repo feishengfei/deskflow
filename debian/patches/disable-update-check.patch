@@ -1,21 +1,22 @@
 From: Kentaro Hayashi <kenhys@xdump.org>
-Date: Sat, 29 Mar 2025 22:45:52 +0900
+Date: Wed, 2 Apr 2025 19:48:53 +0900
 Subject: Always disable update check on startup
 
 Forwarded: not-needed
-Author: HAYASHI Kentaro <kenhys@xdump.org>
+Author: Kentaro HAYASHI <kenhys@xdump.org>
 ---
- src/apps/deskflow-gui/MainWindow.cpp | 2 ++
- 1 file changed, 2 insertions(+)
+ src/lib/gui/MainWindow.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
 
-diff --git a/src/apps/deskflow-gui/MainWindow.cpp b/src/apps/deskflow-gui/MainWindow.cpp
-index 5b0d730..f902b18 100644
---- a/src/apps/deskflow-gui/MainWindow.cpp
-+++ b/src/apps/deskflow-gui/MainWindow.cpp
-@@ -605,6 +605,8 @@ void MainWindow::serverConnectionConfigureClient(const QString &clientName)
+diff --git a/src/lib/gui/MainWindow.cpp b/src/lib/gui/MainWindow.cpp
+index 5b0d730..9d3552c 100644
+--- a/src/lib/gui/MainWindow.cpp
++++ b/src/lib/gui/MainWindow.cpp
+@@ -604,7 +604,8 @@ void MainWindow::serverConnectionConfigureClient(const QString &clientName)
+ 
  void MainWindow::open()
  {
- 
+-
 +  // Always disable update check on startup
 +  Settings::setValue(Settings::Gui::AutoUpdateCheck, false);
    if (!Settings::value(Settings::Gui::AutoUpdateCheck).isValid()) {
