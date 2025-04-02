@@ -149,10 +149,9 @@ public:
   static const QString logLevelText();
   static QSettingsProxy &proxy();
   static void save(bool emitSaving = true);
+  static const QStringList validKeys();
 
 signals:
-  void scopeChanged(bool isSystemScope);
-  void writableChanged(bool canWrite);
   void settingsChanged(const QString key);
   void serverSettingsChanged();
 
@@ -161,11 +160,10 @@ private:
   Settings *operator=(Settings &other) = delete;
   Settings(const Settings &other) = delete;
   ~Settings() = default;
-  static bool isPortableSettings();
   void cleanSettings();
 
   QSettings *m_settings = nullptr;
-  QString m_portableSettingsFile = QStringLiteral("settings/%1.conf").arg(kAppName);
+  QString m_portableSettingsFile = QStringLiteral("%1/settings/%2.conf");
   std::shared_ptr<QSettingsProxy> m_settingsProxy;
 
   // clang-format off
