@@ -1,6 +1,5 @@
-% deskflow-client(1) | User Commands
-%
-% "October 12 2024"
+deskflow-client 1 "October 12 2024" deskflow "User Commands"
+============================================================
 
 # NAME
 

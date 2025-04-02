@@ -1,6 +1,5 @@
-% deskflow-server(1) | User Commands
-%
-% "October 12 2024"
+deskflow-server 1 "October 12 2024" deskflow "User Commands"
+============================================================
 
 # NAME
 
