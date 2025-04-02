@@ -27,10 +27,10 @@ Build-Depends:
  libxrandr-dev,
  libxtst-dev,
  ninja-build,
- pandoc,
  qt6-base-dev,
  qt6-tools-dev,
  x11proto-dev,
+ go-md2man
 Standards-Version: 4.7.2
 Homepage: https://github.com/deskflow/deskflow
 Vcs-Browser: https://salsa.debian.org/debian/deskflow
