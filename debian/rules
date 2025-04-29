@@ -11,14 +11,11 @@ CXXFLAGS+=$(CPPFLAGS)
 %:
 	dh $@ --buildsystem=cmake
 
-override_dh_auto_build:
-	go-md2man -in=debian/deskflow.md -out=debian/deskflow.1
-	go-md2man -in=debian/deskflow-server.md -out=debian/deskflow-server.1
-	go-md2man -in=debian/deskflow-client.md -out=debian/deskflow-client.1
-	dh_auto_build
-
 override_dh_auto_install:
 	dh_auto_install
 	mkdir -p $(CURDIR)/debian/deskflow/usr/share/doc/deskflow/
 	mv $(CURDIR)/debian/deskflow/usr/share/licenses/deskflow/* $(CURDIR)/debian/deskflow/usr/share/doc/deskflow/
 	rm -rf $(CURDIR)/debian/deskflow/usr/share/licenses
+	mkdir -p $(CURDIR)/debian/tmp/usr/share/man/man1
+	cp $(CURDIR)/debian/deskflow/usr/share/man/man1/*.1 $(CURDIR)/debian/tmp/usr/share/man/man1/
+

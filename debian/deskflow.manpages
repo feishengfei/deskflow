@@ -1,3 +1,1 @@
-debian/deskflow.1
-debian/deskflow-server.1
-debian/deskflow-client.1
+usr/share/man/man1/deskflow*.1
