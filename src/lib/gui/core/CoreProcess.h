@@ -79,6 +79,7 @@ public:
   void cleanup();
   void applyLogLevel();
   void clearSettings();
+  void retryDaemon();
 
   // getters
   Settings::CoreMode mode() const
@@ -119,6 +120,7 @@ signals:
   void connectionStateChanged(ConnectionState state);
   void processStateChanged(ProcessState state);
   void secureSocket(bool enabled);
+  void daemonIpcClientConnectionFailed();
 
 private slots:
   void onProcessFinished(int exitCode, QProcess::ExitStatus);
@@ -145,7 +147,7 @@ private:
   QString correctedInterface() const;
   QString correctedAddress() const;
   QString requestDaemonLogPath();
-  void persistLogDir();
+  void persistLogDir() const;
 
 #ifdef Q_OS_MAC
   void checkOSXNotification(const QString &line);

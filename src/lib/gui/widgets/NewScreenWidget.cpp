@@ -16,6 +16,7 @@
 
 NewScreenWidget::NewScreenWidget(QWidget *parent) : QLabel(parent)
 {
+  // do nothing
 }
 
 void NewScreenWidget::mousePressEvent(QMouseEvent *event)
@@ -26,10 +27,10 @@ void NewScreenWidget::mousePressEvent(QMouseEvent *event)
   QDataStream dataStream(&itemData, QIODevice::WriteOnly);
   dataStream << -1 << -1 << newScreen;
 
-  QMimeData *pMimeData = new QMimeData;
+  auto *pMimeData = new QMimeData;
   pMimeData->setData(ScreenSetupModel::mimeType(), itemData);
 
-  QDrag *pDrag = new QDrag(this);
+  auto *pDrag = new QDrag(this);
   pDrag->setMimeData(pMimeData);
   pDrag->setPixmap(pixmap());
   pDrag->setHotSpot(event->pos());

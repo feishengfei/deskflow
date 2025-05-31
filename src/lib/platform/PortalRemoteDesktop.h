@@ -23,7 +23,7 @@ public:
 
 private:
   void glib_thread(void *);
-  gboolean timeout_handler();
+  gboolean timeout_handler() const;
   gboolean init_remote_desktop_session();
   void cb_init_remote_desktop_session(GObject *object, GAsyncResult *res);
   void cb_session_started(GObject *object, GAsyncResult *res);
@@ -33,7 +33,7 @@ private:
   /// g_signal_connect callback wrapper
   static void cb_session_closed_cb(XdpSession *session, gpointer data)
   {
-    reinterpret_cast<PortalRemoteDesktop *>(data)->cb_session_closed(session);
+    static_cast<PortalRemoteDesktop *>(data)->cb_session_closed(session);
   }
 
   int fake_eis_fd();

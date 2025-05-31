@@ -15,9 +15,9 @@
 class ArchTimeUnix : public IArchTime
 {
 public:
-  ArchTimeUnix();
-  virtual ~ArchTimeUnix();
+  ArchTimeUnix() = default;
+  ~ArchTimeUnix() override = default;
 
   // IArchTime overrides
-  virtual double time();
+  double time() override;
 };

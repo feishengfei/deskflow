@@ -32,10 +32,10 @@ class EiScreen : public PlatformScreen
 {
 public:
   EiScreen(bool is_primary, IEventQueue *events, bool use_portal);
-  ~EiScreen();
+  ~EiScreen() override;
 
   // IScreen overrides
-  void *getEventTarget() const override;
+  void *getEventTarget() const final;
   bool getClipboard(ClipboardID id, IClipboard *) const override;
   void getShape(std::int32_t &x, std::int32_t &y, std::int32_t &width, std::int32_t &height) const override;
   void getCursorPos(std::int32_t &x, std::int32_t &y) const override;
@@ -88,7 +88,7 @@ protected:
 private:
   void init_ei();
   void cleanup_ei();
-  void sendEvent(Event::Type type, void *data);
+  void sendEvent(EventTypes type, void *data);
   ButtonID map_button_from_evdev(ei_event *event) const;
   void on_key_event(ei_event *event);
   void on_button_event(ei_event *event);
@@ -96,16 +96,17 @@ private:
   void on_pointer_scroll_event(ei_event *event);
   void on_pointer_scroll_discrete_event(ei_event *event);
   void on_motion_event(ei_event *event);
-  void on_abs_motion_event(ei_event *event);
+  void on_abs_motion_event(const ei_event *event) const;
   bool on_hotkey(KeyID key, bool is_press, KeyModifierMask mask);
-  void handle_ei_log_event(ei *ei, ei_log_priority priority, const char *message, ei_log_context *context);
+  void handle_ei_log_event(ei_log_priority priority, const char *message) const;
+
   void handle_connected_to_eis_event(const Event &event, void *);
   void handle_portal_session_closed(const Event &event, void *);
 
   static void cb_handle_ei_log_event(ei *ei, ei_log_priority priority, const char *message, ei_log_context *context)
   {
-    auto screen = reinterpret_cast<EiScreen *>(ei_get_user_data(ei));
-    screen->handle_ei_log_event(ei, priority, message, context);
+    auto screen = static_cast<EiScreen *>(ei_get_user_data(ei));
+    screen->handle_ei_log_event(priority, message);
   }
 
 private:
@@ -164,7 +165,7 @@ private:
   class HotKeySet
   {
   public:
-    HotKeySet(KeyID keyid);
+    explicit HotKeySet(KeyID keyid);
     KeyID keyid() const
     {
       return id_;

@@ -49,7 +49,7 @@ PortalRemoteDesktop::~PortalRemoteDesktop()
   free(session_restore_token_);
 }
 
-gboolean PortalRemoteDesktop::timeout_handler()
+gboolean PortalRemoteDesktop::timeout_handler() const
 {
   return true; // keep re-triggering
 }
@@ -57,7 +57,7 @@ gboolean PortalRemoteDesktop::timeout_handler()
 void PortalRemoteDesktop::reconnect(unsigned int timeout)
 {
   auto init_cb = [](gpointer data) -> gboolean {
-    return reinterpret_cast<PortalRemoteDesktop *>(data)->init_remote_desktop_session();
+    return static_cast<PortalRemoteDesktop *>(data)->init_remote_desktop_session();
   };
 
   if (timeout > 0)
@@ -71,7 +71,7 @@ void PortalRemoteDesktop::cb_session_closed(XdpSession *session)
   LOG_ERR("portal remote desktop session was closed, reconnecting");
   g_signal_handler_disconnect(session, session_signal_id_);
   session_signal_id_ = 0;
-  events_->addEvent(Event(events_->forEi().sessionClosed(), screen_->getEventTarget()));
+  events_->addEvent(Event(EventTypes::EISessionClosed, screen_->getEventTarget()));
 
   // gcc warning "Suspicious usage of 'sizeof(A*)'" can be ignored
   g_clear_object(&session_);
@@ -83,11 +83,10 @@ void PortalRemoteDesktop::cb_session_started(GObject *object, GAsyncResult *res)
 {
   g_autoptr(GError) error = nullptr;
   auto session = XDP_SESSION(object);
-  auto success = xdp_session_start_finish(session, res, &error);
-  if (!success) {
+  if (!xdp_session_start_finish(session, res, &error)) {
     LOG_ERR("failed to start portal remote desktop session, quitting: %s", error->message);
     g_main_loop_quit(glib_main_loop_);
-    events_->addEvent(Event::kQuit);
+    events_->addEvent(EventTypes::Quit);
     return;
   }
 
@@ -100,12 +99,12 @@ void PortalRemoteDesktop::cb_session_started(GObject *object, GAsyncResult *res)
   fd = xdp_session_connect_to_eis(session, &error);
   if (fd < 0) {
     g_main_loop_quit(glib_main_loop_);
-    events_->addEvent(Event::kQuit);
+    events_->addEvent(EventTypes::Quit);
     return;
   }
 
   // Socket ownership is transferred to the EiScreen
-  events_->addEvent(Event(events_->forEi().connected(), screen_->getEventTarget(), EiScreen::EiConnectInfo::alloc(fd)));
+  events_->addEvent(Event(EventTypes::EIConnected, screen_->getEventTarget(), EiScreen::EiConnectInfo::alloc(fd)));
 }
 
 void PortalRemoteDesktop::cb_init_remote_desktop_session(GObject *object, GAsyncResult *res)
@@ -120,7 +119,7 @@ void PortalRemoteDesktop::cb_init_remote_desktop_session(GObject *object, GAsync
     // fails.
     if (session_iteration_ == 0) {
       g_main_loop_quit(glib_main_loop_);
-      events_->addEvent(Event::kQuit);
+      events_->addEvent(EventTypes::Quit);
     } else {
       this->reconnect(1000);
     }
@@ -140,7 +139,7 @@ void PortalRemoteDesktop::cb_init_remote_desktop_session(GObject *object, GAsync
       nullptr, // parent
       nullptr, // cancellable
       [](GObject *obj, GAsyncResult *res, gpointer data) {
-        reinterpret_cast<PortalRemoteDesktop *>(data)->cb_session_started(obj, res);
+        static_cast<PortalRemoteDesktop *>(data)->cb_session_started(obj, res);
       },
       this
   );
@@ -154,7 +153,7 @@ gboolean PortalRemoteDesktop::init_remote_desktop_session()
       XDP_REMOTE_DESKTOP_FLAG_NONE, XDP_CURSOR_MODE_HIDDEN, XDP_PERSIST_MODE_TRANSIENT, session_restore_token_,
       nullptr, // cancellable
       [](GObject *obj, GAsyncResult *res, gpointer data) {
-        reinterpret_cast<PortalRemoteDesktop *>(data)->cb_init_remote_desktop_session(obj, res);
+        static_cast<PortalRemoteDesktop *>(data)->cb_init_remote_desktop_session(obj, res);
       },
       this
   );

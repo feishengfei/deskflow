@@ -34,10 +34,9 @@ class EventQueueTimer
 XWindowsEventQueueBuffer::XWindowsEventQueueBuffer(Display *display, Window window, IEventQueue *events)
     : m_events(events),
       m_display(display),
-      m_window(window),
-      m_waiting(false)
+      m_window(window)
 {
-  assert(m_display != NULL);
+  assert(m_display != nullptr);
   assert(m_window != None);
 
   m_userEvent = XInternAtom(m_display, "DESKFLOW_USER_EVENT", False);
@@ -66,10 +65,9 @@ void XWindowsEventQueueBuffer::waitForEvent(double dtimeout)
   // clear out the pipe in preparation for waiting.
 
   char buf[16];
-  ssize_t read_response = read(m_pipefd[0], buf, 15);
 
   // with linux automake, warnings are treated as errors by default
-  if (read_response < 0) {
+  if (ssize_t read_response = read(m_pipefd[0], buf, 15); read_response < 0) {
     // todo: handle read response
   }
 
@@ -150,7 +148,7 @@ IEventQueueBuffer::Type XWindowsEventQueueBuffer::getEvent(Event &event, uint32_
     dataID = static_cast<uint32_t>(m_event.xclient.data.l[0]);
     return kUser;
   } else {
-    event = Event(Event::kSystem, m_events->getSystemTarget(), &m_event);
+    event = Event(EventTypes::System, m_events->getSystemTarget(), &m_event);
     return kSystem;
   }
 }
@@ -211,8 +209,8 @@ void XWindowsEventQueueBuffer::flush()
   // note -- m_mutex must be locked on entry
 
   // flush the posted event list to the X server
-  for (size_t i = 0; i < m_postedEvents.size(); ++i) {
-    XSendEvent(m_display, m_window, False, 0, &m_postedEvents[i]);
+  for (auto &event : m_postedEvents) {
+    XSendEvent(m_display, m_window, False, 0, &event);
   }
   XFlush(m_display);
   m_postedEvents.clear();

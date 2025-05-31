@@ -18,13 +18,14 @@ class TrashScreenWidget : public QLabel
   Q_OBJECT
 
 public:
-  TrashScreenWidget(QWidget *parent) : QLabel(parent)
+  explicit TrashScreenWidget(QWidget *parent) : QLabel(parent)
   {
+    // do nothing
   }
 
 public:
-  void dragEnterEvent(QDragEnterEvent *event);
-  void dropEvent(QDropEvent *event);
+  void dragEnterEvent(QDragEnterEvent *event) override;
+  void dropEvent(QDropEvent *event) override;
 
 signals:
   void screenRemoved();

@@ -23,8 +23,8 @@ class ISocketFactory;
 class ClientApp : public App
 {
 public:
-  ClientApp(IEventQueue *events);
-  virtual ~ClientApp();
+  explicit ClientApp(IEventQueue *events);
+  ~ClientApp() override = default;
 
   //
   // IApp overrides
@@ -36,6 +36,7 @@ public:
   const char *daemonInfo() const override;
   void loadConfig() override
   {
+    // do nothing
   }
   bool loadConfig(const std::string &pathname) override
   {
@@ -61,10 +62,8 @@ public:
   // Regular functions
   //
 
-  void updateStatus();
-  void updateStatus(const std::string &msg);
-  void resetRestartTimeout();
-  double nextRestartTimeout();
+  void updateStatus() const;
+  void updateStatus(const std::string &msg) const;
   void handleScreenError(const Event &, void *);
   deskflow::Screen *openClientScreen();
   void closeClientScreen(deskflow::Screen *screen);
@@ -100,8 +99,8 @@ public:
 private:
   ISocketFactory *getSocketFactory() const;
 
-  Client *m_client;
-  deskflow::Screen *m_clientScreen;
-  NetworkAddress *m_serverAddress;
+  Client *m_client = nullptr;
+  deskflow::Screen *m_clientScreen = nullptr;
+  NetworkAddress *m_serverAddress = nullptr;
   size_t m_lastServerAddressIndex = 0;
 };

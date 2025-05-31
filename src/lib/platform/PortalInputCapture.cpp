@@ -36,7 +36,7 @@ PortalInputCapture::PortalInputCapture(EiScreen *screen, IEventQueue *events)
   glib_thread_ = new Thread(new TMethodJob<PortalInputCapture>(this, &PortalInputCapture::glib_thread));
 
   auto init_capture_cb = [](gpointer data) -> gboolean {
-    return reinterpret_cast<PortalInputCapture *>(data)->init_input_capture_session();
+    return static_cast<PortalInputCapture *>(data)->init_input_capture_session();
   };
 
   g_idle_add(init_capture_cb, this);
@@ -73,12 +73,12 @@ PortalInputCapture::~PortalInputCapture()
   g_object_unref(portal_);
 }
 
-gboolean PortalInputCapture::timeout_handler()
+gboolean PortalInputCapture::timeout_handler() const
 {
   return true; // keep re-triggering
 }
 
-int PortalInputCapture::fake_eis_fd()
+int PortalInputCapture::fake_eis_fd() const
 {
   auto path = std::getenv("LIBEI_SOCKET");
 
@@ -98,8 +98,7 @@ int PortalInputCapture::fake_eis_fd()
   };
   std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
 
-  auto result = connect(fd, (struct sockaddr *)&addr, sizeof(addr));
-  if (result != 0) {
+  if (auto result = connect(fd, (struct sockaddr *)&addr, sizeof(addr)); result != 0) {
     LOG_DEBUG("faked eis fd failed: %s", strerror(errno));
   }
 
@@ -110,7 +109,7 @@ void PortalInputCapture::cb_session_closed(XdpSession *session)
 {
   LOG_ERR("portal input capture session was closed, exiting");
   g_main_loop_quit(glib_main_loop_);
-  events_->addEvent(Event::kQuit);
+  events_->addEvent(EventTypes::Quit);
 
   g_signal_handler_disconnect(session, signals_[SESSION_CLOSED]);
   signals_[SESSION_CLOSED] = 0;
@@ -125,7 +124,7 @@ void PortalInputCapture::cb_init_input_capture_session(GObject *object, GAsyncRe
   if (!session) {
     LOG_ERR("failed to initialize input capture session, quitting: %s", error->message);
     g_main_loop_quit(glib_main_loop_);
-    events_->addEvent(Event::kQuit);
+    events_->addEvent(EventTypes::Quit);
     return;
   }
 
@@ -141,12 +140,12 @@ void PortalInputCapture::cb_init_input_capture_session(GObject *object, GAsyncRe
 
     if (fd < 0) {
       g_main_loop_quit(glib_main_loop_);
-      events_->addEvent(Event::kQuit);
+      events_->addEvent(EventTypes::Quit);
       return;
     }
   }
   // Socket ownership is transferred to the EiScreen
-  events_->addEvent(Event(events_->forEi().connected(), screen_->getEventTarget(), EiScreen::EiConnectInfo::alloc(fd)));
+  events_->addEvent(Event(EventTypes::EIConnected, screen_->getEventTarget(), EiScreen::EiConnectInfo::alloc(fd)));
 
   // FIXME: the lambda trick doesn't work here for unknown reasons, we need
   // the static function
@@ -162,7 +161,7 @@ void PortalInputCapture::cb_init_input_capture_session(GObject *object, GAsyncRe
   cb_zones_changed(session_, nullptr);
 }
 
-void PortalInputCapture::cb_set_pointer_barriers(GObject *object, GAsyncResult *res)
+void PortalInputCapture::cb_set_pointer_barriers(const GObject *object, GAsyncResult *res)
 {
   g_autoptr(GError) error = nullptr;
 
@@ -175,7 +174,10 @@ void PortalInputCapture::cb_set_pointer_barriers(GObject *object, GAsyncResult *
 
       for (auto elem = barriers_.begin(); elem != barriers_.end(); elem++) {
         if (*elem == it->data) {
-          int x1, x2, y1, y2;
+          int x1;
+          int x2;
+          int y1;
+          int y2;
 
           g_object_get(G_OBJECT(*elem), "x1", &x1, "x2", &x2, "y1", &y1, "y2", &y2, nullptr);
 
@@ -202,7 +204,7 @@ gboolean PortalInputCapture::init_input_capture_session()
       static_cast<XdpInputCapability>(XDP_INPUT_CAPABILITY_KEYBOARD | XDP_INPUT_CAPABILITY_POINTER),
       nullptr, // cancellable
       [](GObject *obj, GAsyncResult *res, gpointer data) {
-        reinterpret_cast<PortalInputCapture *>(data)->cb_init_input_capture_session(obj, res);
+        static_cast<PortalInputCapture *>(data)->cb_init_input_capture_session(obj, res);
       },
       this
   );
@@ -242,7 +244,7 @@ void PortalInputCapture::release(double x, double y)
   is_active_ = false;
 }
 
-void PortalInputCapture::cb_disabled(XdpInputCaptureSession *session, GVariant *option)
+void PortalInputCapture::cb_disabled(const XdpInputCaptureSession *session, const GVariant *option)
 {
   LOG_DEBUG("portal cb disabled");
 
@@ -260,19 +262,22 @@ void PortalInputCapture::cb_disabled(XdpInputCaptureSession *session, GVariant *
   g_timeout_add(
       1000,
       [](gpointer data) -> gboolean {
-        reinterpret_cast<PortalInputCapture *>(data)->enable();
+        static_cast<PortalInputCapture *>(data)->enable();
         return false;
       },
       this
   );
 }
 
-void PortalInputCapture::cb_activated(XdpInputCaptureSession *session, std::uint32_t activation_id, GVariant *options)
+void PortalInputCapture::cb_activated(
+    const XdpInputCaptureSession *session, std::uint32_t activation_id, GVariant *options
+)
 {
   LOG_DEBUG("portal cb activated, id=%d", activation_id);
 
   if (options) {
-    gdouble x, y;
+    gdouble x;
+    gdouble y;
     if (g_variant_lookup(options, "cursor_position", "(dd)", &x, &y)) {
       screen_->warpCursor((int)x, (int)y);
     } else {
@@ -285,7 +290,9 @@ void PortalInputCapture::cb_activated(XdpInputCaptureSession *session, std::uint
   is_active_ = true;
 }
 
-void PortalInputCapture::cb_deactivated(XdpInputCaptureSession *session, std::uint32_t activation_id, GVariant *options)
+void PortalInputCapture::cb_deactivated(
+    const XdpInputCaptureSession *session, std::uint32_t activation_id, const GVariant *options
+)
 {
   LOG_DEBUG("cb deactivated, id=%i", activation_id);
   is_active_ = false;
@@ -299,13 +306,18 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession *session, GVari
 
   auto zones = xdp_input_capture_session_get_zones(session);
   while (zones != nullptr) {
-    guint w, h;
-    gint x, y;
+    guint w;
+    guint h;
+    gint x;
+    gint y;
     g_object_get(zones->data, "width", &w, "height", &h, "x", &x, "y", &y, nullptr);
 
     LOG_DEBUG("input capture zone, %dx%d@%d,%d", w, h, x, y);
 
-    int x1, x2, y1, y2;
+    int x1;
+    int x2;
+    int y1;
+    int y2;
 
     // Hardcoded behaviour: our pointer barriers are always at the edges of
     // all zones. Since the implementation is supposed to reject the ones in
@@ -360,7 +372,7 @@ void PortalInputCapture::cb_zones_changed(XdpInputCaptureSession *session, GVari
       session_, list,
       nullptr, // cancellable
       [](GObject *obj, GAsyncResult *res, gpointer data) {
-        reinterpret_cast<PortalInputCapture *>(data)->cb_set_pointer_barriers(obj, res);
+        static_cast<PortalInputCapture *>(data)->cb_set_pointer_barriers(obj, res);
       },
       this
   );

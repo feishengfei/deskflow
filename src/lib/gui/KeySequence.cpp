@@ -63,12 +63,8 @@ static const struct
     {Qt::Key_Launch1, "AppUser2"},
     {Qt::Key_Select, "Select"},
 
-    {0, 0}
+    {0, nullptr}
 };
-
-KeySequence::KeySequence() : m_Sequence(), m_Modifiers(0), m_IsValid(false)
-{
-}
 
 bool KeySequence::isMouseButton() const
 {

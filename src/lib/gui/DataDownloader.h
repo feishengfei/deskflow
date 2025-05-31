@@ -17,8 +17,8 @@ class DataDownloader : public QObject
   Q_OBJECT
 
 public:
-  explicit DataDownloader(QObject *parent = 0);
-  virtual ~DataDownloader();
+  explicit DataDownloader(QObject *parent = nullptr);
+  ~DataDownloader() override = default;
 
   QByteArray data() const;
   void cancel();
@@ -37,6 +37,6 @@ private slots:
 private:
   QNetworkAccessManager m_NetworkManager;
   QByteArray m_Data;
-  QNetworkReply *m_pReply;
-  bool m_IsFinished;
+  QNetworkReply *m_pReply = nullptr;
+  bool m_IsFinished = false;
 };

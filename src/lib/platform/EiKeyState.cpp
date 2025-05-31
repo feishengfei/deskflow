@@ -50,9 +50,8 @@ void EiKeyState::init(int fd, size_t len)
 {
   auto buffer = std::make_unique<char[]>(len + 1);
   lseek(fd, 0, SEEK_SET);
-  auto sz = read(fd, buffer.get(), len);
 
-  if ((size_t)sz < len) {
+  if (auto sz = read(fd, buffer.get(), len); (size_t)sz < len) {
     LOG_WARN("failed to create xkb context: %s", strerror(errno));
     return;
   }
@@ -143,9 +142,8 @@ void EiKeyState::assign_generated_modifiers(std::uint32_t keycode, deskflow::Key
 {
   std::uint32_t mods_generates = 0;
   auto state = xkb_state_new(xkb_keymap_);
-  enum xkb_state_component changed = xkb_state_update_key(state, keycode, XKB_KEY_DOWN);
 
-  if (changed) {
+  if (enum xkb_state_component changed = xkb_state_update_key(state, keycode, XKB_KEY_DOWN); changed) {
     for (xkb_mod_index_t m = 0; m < xkb_keymap_num_mods(xkb_keymap_); m++) {
       if (xkb_state_mod_index_is_active(state, m, XKB_STATE_MODS_LOCKED))
         item.m_lock = true;
@@ -249,7 +247,7 @@ KeyID EiKeyState::map_key_from_keyval(uint32_t keyval) const
 {
   // FIXME: That might be a bit crude...?
   xkb_keysym_t xkb_keysym = xkb_state_key_get_one_sym(xkb_state_, keyval);
-  KeySym keysym = static_cast<KeySym>(xkb_keysym);
+  auto keysym = static_cast<KeySym>(xkb_keysym);
 
   KeyID keyid = XWindowsUtil::mapKeySymToKeyID(keysym);
   LOG_DEBUG1("mapped key: code=%d keysym=0x%04lx to keyID=%d", keyval, keysym, keyid);

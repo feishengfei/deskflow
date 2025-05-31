@@ -15,21 +15,17 @@
 // Arch
 //
 
-Arch *Arch::s_instance = NULL;
+Arch *Arch::s_instance = nullptr;
 
 Arch::Arch()
 {
-  assert(s_instance == NULL);
+  assert(s_instance == nullptr);
   s_instance = this;
 }
 
 Arch::Arch(Arch *arch)
 {
   s_instance = arch;
-}
-
-Arch::~Arch()
-{
 }
 
 void Arch::init()
@@ -42,6 +38,6 @@ void Arch::init()
 
 Arch *Arch::getInstance()
 {
-  assert(s_instance != NULL);
+  assert(s_instance != nullptr);
   return s_instance;
 }

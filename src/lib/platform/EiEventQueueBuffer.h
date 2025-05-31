@@ -23,12 +23,13 @@ namespace deskflow {
 class EiEventQueueBuffer : public IEventQueueBuffer
 {
 public:
-  EiEventQueueBuffer(EiScreen *screen, ei *ei, IEventQueue *events);
-  ~EiEventQueueBuffer();
+  EiEventQueueBuffer(const EiScreen *screen, ei *ei, IEventQueue *events);
+  ~EiEventQueueBuffer() override;
 
   // IEventQueueBuffer overrides
   void init() override
   {
+    // do nothing
   }
   void waitForEvent(double timeout_in_ms) override;
   Type getEvent(Event &event, uint32_t &dataID) override;
@@ -41,7 +42,8 @@ private:
   ei *ei_;
   IEventQueue *events_;
   std::queue<std::pair<bool, uint32_t>> queue_;
-  int pipe_w_, pipe_r_;
+  int pipe_w_;
+  int pipe_r_;
 
   mutable std::mutex mutex_;
 };

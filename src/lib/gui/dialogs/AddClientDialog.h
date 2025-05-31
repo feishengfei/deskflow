@@ -29,10 +29,10 @@ class AddClientDialog : public QDialog
 {
   Q_OBJECT
 public:
-  AddClientDialog(const QString &clientName, QWidget *parent = 0);
+  AddClientDialog(const QString &clientName, QWidget *parent = nullptr);
   ~AddClientDialog() override;
 
-  int addResult()
+  int addResult() const
   {
     return m_AddResult;
   }
@@ -51,5 +51,5 @@ private:
   QPushButton *m_pButtonRight;
   QPushButton *m_pButtonDown;
   QLabel *m_pLabelCenter;
-  int m_AddResult;
+  int m_AddResult = kAddClientIgnore;
 };

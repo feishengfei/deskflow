@@ -28,12 +28,11 @@ ClientListener::ClientListener(
     const NetworkAddress &address, ISocketFactory *socketFactory, IEventQueue *events, SecurityLevel securityLevel
 )
     : m_socketFactory(socketFactory),
-      m_server(NULL),
       m_events(events),
       m_securityLevel(securityLevel),
       m_address(address)
 {
-  assert(m_socketFactory != NULL);
+  assert(m_socketFactory != nullptr);
 
   try {
     start();
@@ -57,17 +56,17 @@ ClientListener::~ClientListener()
 
 void ClientListener::setServer(Server *server)
 {
-  assert(server != NULL);
+  assert(server != nullptr);
   m_server = server;
 }
 
 ClientProxy *ClientListener::getNextClient()
 {
-  ClientProxy *client = NULL;
+  ClientProxy *client = nullptr;
   if (!m_waitingClients.empty()) {
     client = m_waitingClients.front();
     m_waitingClients.pop_front();
-    m_events->removeHandler(m_events->forClientProxy().disconnected(), client);
+    m_events->removeHandler(EventTypes::ClientProxyDisconnected, client);
   }
   return client;
 }
@@ -78,7 +77,7 @@ void ClientListener::start()
 
   // setup event handler
   m_events->adoptHandler(
-      m_events->forIListenSocket().connecting(), m_listen,
+      EventTypes::ListenSocketConnecting, m_listen,
       new TMethodEventJob<ClientListener>(this, &ClientListener::handleClientConnecting)
   );
 
@@ -92,11 +91,11 @@ void ClientListener::stop()
   LOG((CLOG_DEBUG1 "stop listening for clients"));
 
   // discard already connected clients
-  for (NewClients::iterator index = m_newClients.begin(); index != m_newClients.end(); ++index) {
+  for (auto index = m_newClients.begin(); index != m_newClients.end(); ++index) {
     ClientProxyUnknown *client = *index;
-    m_events->removeHandler(m_events->forClientProxyUnknown().success(), client);
-    m_events->removeHandler(m_events->forClientProxyUnknown().failure(), client);
-    m_events->removeHandler(m_events->forClientProxy().disconnected(), client);
+    m_events->removeHandler(EventTypes::ClientProxyUnknownSuccess, client);
+    m_events->removeHandler(EventTypes::ClientProxyUnknownFailure, client);
+    m_events->removeHandler(EventTypes::ClientProxyDisconnected, client);
     delete client;
   }
 
@@ -107,7 +106,7 @@ void ClientListener::stop()
     client = getNextClient();
   }
 
-  m_events->removeHandler(m_events->forIListenSocket().connecting(), m_listen);
+  m_events->removeHandler(EventTypes::ListenSocketConnecting, m_listen);
   cleanupListenSocket();
   cleanupClientSockets();
 }
@@ -115,41 +114,33 @@ void ClientListener::stop()
 void ClientListener::removeUnknownClient(ClientProxyUnknown *unknownClient)
 {
   if (unknownClient) {
-    m_events->removeHandler(m_events->forClientProxyUnknown().success(), unknownClient);
-    m_events->removeHandler(m_events->forClientProxyUnknown().failure(), unknownClient);
+    m_events->removeHandler(EventTypes::ClientProxyUnknownSuccess, unknownClient);
+    m_events->removeHandler(EventTypes::ClientProxyUnknownFailure, unknownClient);
     m_newClients.erase(unknownClient);
     delete unknownClient;
-  }
-}
-
-void ClientListener::restart()
-{
-  if (m_server && m_server->isClientMode()) {
-    stop();
-    start();
   }
 }
 
 void ClientListener::handleClientConnecting(const Event &, void *)
 {
   // accept client connection
-  IDataSocket *socket = m_listen->accept();
+  auto socket = m_listen->accept();
 
-  if (socket == NULL) {
+  if (!socket)
     return;
-  }
 
-  m_clientSockets.insert(socket);
+  auto rawSocketPointer = socket.release();
+  m_clientSockets.insert(rawSocketPointer);
 
   m_events->adoptHandler(
-      m_events->forClientListener().accepted(), socket->getEventTarget(),
-      new TMethodEventJob<ClientListener>(this, &ClientListener::handleClientAccepted, socket)
+      EventTypes::ClientListenerAccepted, rawSocketPointer->getEventTarget(),
+      new TMethodEventJob<ClientListener>(this, &ClientListener::handleClientAccepted, rawSocketPointer)
   );
 
   // When using non SSL, server accepts clients immediately, while SSL
   // has to call secure accept which may require retry
   if (m_securityLevel == SecurityLevel::PlainText) {
-    m_events->addEvent(Event(m_events->forClientListener().accepted(), socket->getEventTarget()));
+    m_events->addEvent(Event(EventTypes::ClientListenerAccepted, rawSocketPointer->getEventTarget()));
   }
 }
 
@@ -157,24 +148,24 @@ void ClientListener::handleClientAccepted(const Event &, void *vsocket)
 {
   LOG((CLOG_NOTE "accepted client connection"));
 
-  IDataSocket *socket = static_cast<IDataSocket *>(vsocket);
+  auto *socket = static_cast<IDataSocket *>(vsocket);
 
   // filter socket messages, including a packetizing filter
   deskflow::IStream *stream = new PacketStreamFilter(m_events, socket, false);
-  assert(m_server != NULL);
+  assert(m_server != nullptr);
 
   // create proxy for unknown client
-  ClientProxyUnknown *client = new ClientProxyUnknown(stream, 30.0, m_server, m_events);
+  auto *client = new ClientProxyUnknown(stream, 30.0, m_server, m_events);
 
   m_newClients.insert(client);
 
   // watch for events from unknown client
   m_events->adoptHandler(
-      m_events->forClientProxyUnknown().success(), client,
+      EventTypes::ClientProxyUnknownSuccess, client,
       new TMethodEventJob<ClientListener>(this, &ClientListener::handleUnknownClient, client)
   );
   m_events->adoptHandler(
-      m_events->forClientProxyUnknown().failure(), client,
+      EventTypes::ClientProxyUnknownFailure, client,
       new TMethodEventJob<ClientListener>(this, &ClientListener::handleUnknownClientFailure, client)
   );
 }
@@ -187,15 +178,14 @@ void ClientListener::handleUnknownClient(const Event &, void *vclient)
   assert(m_newClients.count(unknownClient) == 1);
 
   // get the real client proxy and install it
-  auto client = unknownClient->orphanClientProxy();
-  if (client) {
+  if (auto client = unknownClient->orphanClientProxy(); client) {
     // handshake was successful
     m_waitingClients.push_back(client);
-    m_events->addEvent(Event(m_events->forClientListener().connected(), this));
+    m_events->addEvent(Event(EventTypes::ClientListenerAccepted, this));
 
     // watch for client to disconnect while it's in our queue
     m_events->adoptHandler(
-        m_events->forClientProxy().disconnected(), client,
+        EventTypes::ClientProxyDisconnected, client,
         new TMethodEventJob<ClientListener>(this, &ClientListener::handleClientDisconnected, client)
     );
   } else {
@@ -213,22 +203,21 @@ void ClientListener::handleUnknownClientFailure(const Event &, void *vclient)
 {
   auto unknownClient = static_cast<ClientProxyUnknown *>(vclient);
   removeUnknownClient(unknownClient);
-  restart();
 }
 
 void ClientListener::handleClientDisconnected(const Event &, void *vclient)
 {
-  ClientProxy *client = static_cast<ClientProxy *>(vclient);
+  auto *client = static_cast<ClientProxy *>(vclient);
 
   // find client in waiting clients queue
   for (WaitingClients::iterator i = m_waitingClients.begin(), n = m_waitingClients.end(); i != n; ++i) {
     if (*i == client) {
       m_waitingClients.erase(i);
-      m_events->removeHandler(m_events->forClientProxy().disconnected(), client);
+      m_events->removeHandler(EventTypes::ClientProxyDisconnected, client);
 
       // pull out the socket before deleting the client so
       // we know which socket we no longer need
-      IDataSocket *socket = static_cast<IDataSocket *>(client->getStream());
+      auto *socket = static_cast<IDataSocket *>(client->getStream());
       delete client;
       m_clientSockets.erase(socket);
       delete socket;
@@ -245,9 +234,8 @@ void ClientListener::cleanupListenSocket()
 
 void ClientListener::cleanupClientSockets()
 {
-  ClientSockets::iterator it;
-  for (it = m_clientSockets.begin(); it != m_clientSockets.end(); it++) {
-    delete *it;
+  for (auto client : m_clientSockets) {
+    delete client;
   }
   m_clientSockets.clear();
 }

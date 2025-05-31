@@ -25,7 +25,9 @@ class EventQueueTimer
 
 namespace deskflow {
 
-EiEventQueueBuffer::EiEventQueueBuffer(EiScreen *screen, ei *ei, IEventQueue *events) : ei_(ei_ref(ei)), events_(events)
+EiEventQueueBuffer::EiEventQueueBuffer(const EiScreen *screen, ei *ei, IEventQueue *events)
+    : ei_(ei_ref(ei)),
+      events_(events)
 {
   // We need a pipe to signal ourselves when addEvent() is called
   int pipefd[2];
@@ -62,13 +64,12 @@ void EiEventQueueBuffer::waitForEvent(double timeout_in_ms)
 
   int timeout = (timeout_in_ms < 0.0) ? -1 : static_cast<int>(1000.0 * timeout_in_ms);
 
-  int retval = poll(pfds, POLLFD_COUNT, timeout);
-  if (retval > 0) {
+  if (int retval = poll(pfds, POLLFD_COUNT, timeout); retval > 0) {
     if (pfds[EIFD].revents & POLLIN) {
       std::lock_guard lock(mutex_);
 
       // libei doesn't allow ei_event_ref() because events are
-      // supposed to be short-lived only. So instead, we create an NULL-data
+      // supposed to be short-lived only. So instead, we create an nullptr-data
       // kSystemEvent whenever there's data on the fd, shove that event
       // into our event queue and once we process the event (see
       // getEvent()), the EiScreen will call ei_dispatch() and process
@@ -81,8 +82,12 @@ void EiEventQueueBuffer::waitForEvent(double timeout_in_ms)
     // and potentially testCancel
     if (pfds[PIPEFD].revents & POLLIN) {
       char buf[64];
-      auto result = read(pipe_r_, buf, sizeof(buf)); // discard
-      LOG_DEBUG2("event queue read result: %d", result);
+      ssize_t total = 0;
+      ssize_t result;
+      while ((result = read(pipe_r_, buf, sizeof(buf)) > 0)) {
+        total += result;
+      }
+      LOG_DEBUG2("event queue read result: %d (total drained: %zd)", result, total);
     }
   }
   Thread::testCancel();
@@ -113,7 +118,7 @@ IEventQueueBuffer::Type EiEventQueueBuffer::getEvent(Event &event, uint32_t &dat
     return kUser;
   }
 
-  event = Event(Event::kSystem, events_->getSystemTarget());
+  event = Event(EventTypes::System, events_->getSystemTarget());
 
   return kSystem;
 }

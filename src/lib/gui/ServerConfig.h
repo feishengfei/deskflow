@@ -24,7 +24,7 @@ class QFile;
 class ServerConfigDialog;
 class MainWindow;
 
-namespace synergy::gui {
+namespace deskflow::gui {
 
 enum class ServerProtocol
 {
@@ -35,11 +35,11 @@ enum class ServerProtocol
 // The default protocol was decided by a community vote.
 const auto kDefaultProtocol = ServerProtocol::kBarrier;
 
-} // namespace synergy::gui
+} // namespace deskflow::gui
 
 class ServerConfig : public ScreenConfig, public deskflow::gui::IServerConfig
 {
-  using ServerProtocol = synergy::gui::ServerProtocol;
+  using ServerProtocol = deskflow::gui::ServerProtocol;
 
   friend class ServerConfigDialog;
   friend QTextStream &operator<<(QTextStream &outStream, const ServerConfig &config);
@@ -241,8 +241,8 @@ private:
   {
     m_ClipboardSharing = on;
   }
-  void setConfigFile(const QString &configFile);
-  void setUseExternalConfig(bool useExternalConfig);
+  void setConfigFile(const QString &configFile) const;
+  void setUseExternalConfig(bool useExternalConfig) const;
   size_t setClipboardSharingSize(size_t size);
   QList<bool> &switchCorners()
   {
@@ -261,7 +261,7 @@ private:
 private:
   bool m_HasHeartbeat = false;
   int m_Heartbeat = 0;
-  ServerProtocol m_Protocol = synergy::gui::kDefaultProtocol;
+  ServerProtocol m_Protocol = deskflow::gui::kDefaultProtocol;
   bool m_RelativeMouseMoves = false;
   bool m_Win32KeepForeground = false;
   bool m_HasSwitchDelay = false;
@@ -280,7 +280,7 @@ private:
   ScreenList m_Screens;
   int m_Columns;
   int m_Rows;
-  size_t m_ClipboardSharingSize;
+  size_t m_ClipboardSharingSize = defaultClipboardSharingSize();
 };
 
 QTextStream &operator<<(QTextStream &outStream, const ServerConfig &config);
