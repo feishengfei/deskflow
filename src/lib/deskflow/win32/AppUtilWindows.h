@@ -29,8 +29,8 @@ enum AppExitMode
 class AppUtilWindows : public AppUtil
 {
 public:
-  AppUtilWindows(IEventQueue *events);
-  virtual ~AppUtilWindows();
+  explicit AppUtilWindows(IEventQueue *events);
+  ~AppUtilWindows() override;
 
   static AppUtilWindows &instance();
 

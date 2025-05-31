@@ -51,7 +51,7 @@ public:
   /*!
   Returns the next connected client and removes it from the internal
   list.  The client is responsible for deleting the returned client.
-  Returns NULL if no clients are available.
+  Returns nullptr if no clients are available.
   */
   ClientProxy *getNextClient();
 
@@ -60,10 +60,6 @@ public:
   {
     return m_server;
   }
-
-  //! This method restarts the listener
-  void restart();
-
   //@}
 
 private:
@@ -89,7 +85,7 @@ private:
   ISocketFactory *m_socketFactory;
   NewClients m_newClients;
   WaitingClients m_waitingClients;
-  Server *m_server;
+  Server *m_server = nullptr;
   IEventQueue *m_events;
   SecurityLevel m_securityLevel;
   ClientSockets m_clientSockets;

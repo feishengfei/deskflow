@@ -20,7 +20,7 @@
 #include <QMessageBox>
 
 using enum ScreenConfig::SwitchCorner;
-using ServerProtocol = synergy::gui::ServerProtocol;
+using ServerProtocol = deskflow::gui::ServerProtocol;
 
 ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
     : QDialog(parent, Qt::WindowTitleHint | Qt::WindowSystemMenuHint),
@@ -29,8 +29,7 @@ ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
       m_OriginalServerConfigIsExternal(config.useExternalConfig()),
       m_OriginalServerConfigUsesExternalFile(config.configFile()),
       m_ServerConfig(config),
-      m_ScreenSetupModel(serverConfig().screens(), serverConfig().numColumns(), serverConfig().numRows()),
-      m_Message("")
+      m_ScreenSetupModel(serverConfig().screens(), serverConfig().numColumns(), serverConfig().numRows())
 {
   ui->setupUi(this);
 
@@ -135,7 +134,7 @@ ServerConfigDialog::ServerConfigDialog(QWidget *parent, ServerConfig &config)
   connect(ui->cbDisableLockToScreen, &QCheckBox::toggled, this, &ServerConfigDialog::toggleLockToScreen);
 
   ui->cbEnableClipboard->setChecked(serverConfig().clipboardSharing());
-  int clipboardSharingSizeM = static_cast<int>(serverConfig().clipboardSharingSize() / 1024);
+  auto clipboardSharingSizeM = static_cast<int>(serverConfig().clipboardSharingSize() / 1024);
   ui->sbClipboardSizeLimit->setValue(clipboardSharingSizeM);
   ui->sbClipboardSizeLimit->setEnabled(serverConfig().clipboardSharing());
 
@@ -319,7 +318,7 @@ void ServerConfigDialog::toggleClipboard(bool enabled)
 {
   ui->sbClipboardSizeLimit->setEnabled(enabled);
   if (enabled && !ui->sbClipboardSizeLimit->value()) {
-    int size = static_cast<int>((serverConfig().defaultClipboardSharingSize() + 512) / 1024);
+    auto size = static_cast<int>((serverConfig().defaultClipboardSharingSize() + 512) / 1024);
     ui->sbClipboardSizeLimit->setValue(size ? size : 1);
   }
   serverConfig().setClipboardSharing(enabled);
@@ -485,8 +484,7 @@ bool ServerConfigDialog::addComputer(const QString &clientName, bool doSilent)
   bool isAccepted = false;
   Screen newScreen(clientName);
 
-  ScreenSettingsDialog dlg(this, &newScreen, &model().m_Screens);
-  if (doSilent || dlg.exec() == QDialog::Accepted) {
+  if (ScreenSettingsDialog dlg(this, &newScreen, &model().m_Screens); doSilent || dlg.exec() == QDialog::Accepted) {
     model().addScreen(newScreen);
     isAccepted = true;
   }

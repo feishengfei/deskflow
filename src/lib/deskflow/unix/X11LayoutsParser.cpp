@@ -41,12 +41,10 @@ bool X11LayoutsParser::readXMLConfigItemElem(const QDomNode &node, std::vector<L
   }
 
   langList.emplace_back();
-  auto nameElem = configItemElem.firstChildElement("name");
-  if (!nameElem.isNull())
+  if (auto nameElem = configItemElem.firstChildElement("name"); !nameElem.isNull())
     langList.back().name = nameElem.toElement().text().toStdString();
 
-  auto languageListElem = configItemElem.elementsByTagName("languageList");
-  if (!languageListElem.isEmpty()) {
+  if (auto languageListElem = configItemElem.elementsByTagName("languageList"); !languageListElem.isEmpty()) {
     for (int i = 0; i < languageListElem.count(); i++) {
       const auto isoElem = languageListElem.at(i).namedItem("iso639Id").toElement();
       langList.back().layoutBaseISO639_2.emplace_back(isoElem.text().toStdString());
@@ -97,7 +95,7 @@ std::vector<X11LayoutsParser::Lang> X11LayoutsParser::getAllLanguageData(const s
 void X11LayoutsParser::appendVectorUniq(const std::vector<std::string> &source, std::vector<std::string> &dst)
 {
   for (const auto &elem : source) {
-    if (std::find_if(dst.begin(), dst.end(), [elem](const std::string &s) { return s == elem; }) == dst.end()) {
+    if (std::find_if(dst.begin(), dst.end(), [elem](const std::string_view &s) { return s == elem; }) == dst.end()) {
       dst.push_back(elem);
     }
   }
@@ -180,7 +178,7 @@ std::string X11LayoutsParser::convertLayotToISO(
 )
 {
   if (layoutLangCode.empty()) {
-    LOG((CLOG_DEBUG "skip converting empty layout lang code"));
+    LOG((CLOG_DEBUG1 "skip converting empty layout lang code"));
     return "";
   }
 

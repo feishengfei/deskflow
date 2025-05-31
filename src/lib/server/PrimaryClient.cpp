@@ -17,16 +17,7 @@
 
 PrimaryClient::PrimaryClient(const std::string &name, deskflow::Screen *screen)
     : BaseClientProxy(name),
-      m_screen(screen),
-      m_fakeInputCount(0)
-{
-  // all clipboards are clean
-  for (uint32_t i = 0; i < kClipboardEnd; ++i) {
-    m_clipboardDirty[i] = false;
-  }
-}
-
-PrimaryClient::~PrimaryClient()
+      m_screen(screen)
 {
   // do nothing
 }

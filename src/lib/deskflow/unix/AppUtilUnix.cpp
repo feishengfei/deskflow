@@ -23,12 +23,9 @@
 #include "base/LogOutputters.h"
 #include "common/Constants.h"
 
-AppUtilUnix::AppUtilUnix(IEventQueue *events)
+AppUtilUnix::AppUtilUnix(const IEventQueue *events)
 {
-}
-
-AppUtilUnix::~AppUtilUnix()
-{
+  // do nothing
 }
 
 int standardStartupStatic(int argc, char **argv)
@@ -60,7 +57,9 @@ std::vector<std::string> AppUtilUnix::getKeyboardLayoutList()
 #elif WINAPI_CARBON
   CFStringRef keys[] = {kTISPropertyInputSourceCategory};
   CFStringRef values[] = {kTISCategoryKeyboardInputSource};
-  AutoCFDictionary dict(CFDictionaryCreate(NULL, (const void **)keys, (const void **)values, 1, NULL, NULL), CFRelease);
+  AutoCFDictionary dict(
+      CFDictionaryCreate(nullptr, (const void **)keys, (const void **)values, 1, nullptr, nullptr), CFRelease
+  );
   AutoCFArray kbds(TISCreateInputSourceList(dict.get(), false), CFRelease);
 
   for (CFIndex i = 0; i < CFArrayGetCount(kbds.get()); ++i) {
@@ -120,8 +119,8 @@ std::string AppUtilUnix::getCurrentLanguageCode()
       continue;
     }
 
-    auto group = rawLayouts.substr(groupStartI, strI - groupStartI);
-    if (group.find("group", 0, 5) == std::string::npos && group.find("inet", 0, 4) == std::string::npos &&
+    if (auto group = rawLayouts.substr(groupStartI, strI - groupStartI);
+        group.find("group", 0, 5) == std::string::npos && group.find("inet", 0, 4) == std::string::npos &&
         group.find("pc", 0, 2) == std::string::npos) {
       if (nedeedGroupIndex == groupIdx) {
         result = group.substr(0, std::min(group.find('(', 0), group.find(':', 0)));

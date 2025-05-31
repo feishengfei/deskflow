@@ -40,8 +40,7 @@ ServerConfig::ServerConfig(MainWindow &mainWindow, int columns, int rows)
     : m_pMainWindow(&mainWindow),
       m_Screens(columns),
       m_Columns(columns),
-      m_Rows(rows),
-      m_ClipboardSharingSize(defaultClipboardSharingSize())
+      m_Rows(rows)
 {
   recall();
 }
@@ -134,7 +133,7 @@ void ServerConfig::commit()
   settings().beginWriteArray("screens");
   for (int i = 0; i < screens().size(); i++) {
     settings().setArrayIndex(i);
-    auto &screen = screens()[i];
+    const auto &screen = screens()[i];
     screen.saveSettings(settings());
     auto screenName = Settings::value(Settings::Core::ScreenName).toString();
     if (screen.isServer() && screenName != screen.name()) {
@@ -228,7 +227,7 @@ int ServerConfig::adjacentScreenIndex(int idx, int deltaColumn, int deltaRow) co
 
 QTextStream &operator<<(QTextStream &outStream, const ServerConfig &config)
 {
-  using enum synergy::gui::ServerProtocol;
+  using enum deskflow::gui::ServerProtocol;
 
   outStream << "section: screens" << Qt::endl;
 
@@ -454,12 +453,12 @@ void ServerConfig::addClient(const QString &clientName)
   m_Screens.addScreenByPriority(Screen(clientName));
 }
 
-void ServerConfig::setConfigFile(const QString &configFile)
+void ServerConfig::setConfigFile(const QString &configFile) const
 {
   Settings::setValue(Settings::Server::ExternalConfigFile, configFile);
 }
 
-void ServerConfig::setUseExternalConfig(bool useExternalConfig)
+void ServerConfig::setUseExternalConfig(bool useExternalConfig) const
 {
   Settings::setValue(Settings::Server::ExternalConfig, useExternalConfig);
 }

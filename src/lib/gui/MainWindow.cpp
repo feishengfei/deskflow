@@ -79,7 +79,7 @@ MainWindow::MainWindow()
       m_actionQuit{new QAction(tr("&Quit"), this)},
       m_actionTrayQuit{new QAction(tr("&Quit"), this)},
       m_actionRestore{new QAction(tr("&Open Deskflow"), this)},
-      m_actionSettings{new QAction(tr("Preferences"), this)},
+      m_actionSettings{new QAction(tr("&Preferences"), this)},
       m_actionStartCore{new QAction(tr("&Start"), this)},
       m_actionStopCore{new QAction(tr("S&top"), this)}
 {
@@ -151,9 +151,9 @@ MainWindow::MainWindow()
       return;
     }
 
-    deskflow::FingerprintDatabase db;
-    db.read(Settings::tlsLocalDb().toStdString());
-    if (db.fingerprints().size() != kTlsDbSize) {
+    FingerprintDatabase db;
+    db.read(Settings::tlsLocalDb());
+    if (db.fingerprints().isEmpty()) {
       regenerateLocalFingerprints();
     }
   }
@@ -286,9 +286,15 @@ void MainWindow::connectSlots()
   connect(&m_coreProcess, &CoreProcess::starting, this, &MainWindow::coreProcessStarting, Qt::DirectConnection);
   connect(&m_coreProcess, &CoreProcess::error, this, &MainWindow::coreProcessError);
   connect(&m_coreProcess, &CoreProcess::logLine, this, &MainWindow::handleLogLine);
-  connect(&m_coreProcess, &CoreProcess::processStateChanged, this, &MainWindow::coreProcessStateChanged);
+  connect(
+      &m_coreProcess, &CoreProcess::processStateChanged, this, &MainWindow::coreProcessStateChanged,
+      Qt::QueuedConnection
+  );
   connect(&m_coreProcess, &CoreProcess::connectionStateChanged, this, &MainWindow::coreConnectionStateChanged);
   connect(&m_coreProcess, &CoreProcess::secureSocket, this, &MainWindow::secureSocket);
+  connect(
+      &m_coreProcess, &CoreProcess::daemonIpcClientConnectionFailed, this, &MainWindow::daemonIpcClientConnectionFailed
+  );
 
   connect(m_actionAbout, &QAction::triggered, this, &MainWindow::openAboutDialog);
   connect(m_actionClearSettings, &QAction::triggered, this, &MainWindow::clearSettings);
@@ -319,7 +325,7 @@ void MainWindow::connectSlots()
   connect(ui->btnConnect, &QPushButton::clicked, this, &MainWindow::resetCore);
 
   connect(ui->lineHostname, &QLineEdit::returnPressed, ui->btnConnect, &QPushButton::click);
-  connect(ui->lineHostname, &QLineEdit::textChanged, &m_coreProcess, &deskflow::gui::CoreProcess::setAddress);
+  connect(ui->lineHostname, &QLineEdit::textChanged, this, &MainWindow::remoteHostChanged);
 
   connect(ui->btnSaveServerConfig, &QPushButton::clicked, this, &MainWindow::saveServerConfig);
   connect(ui->btnConfigureServer, &QPushButton::clicked, this, [this] { showConfigureServer(""); });
@@ -365,6 +371,26 @@ void MainWindow::firstShown()
   // hacky and fragile, so maybe there's a better approach.
   const auto kCriticalDialogDelay = 100;
   QTimer::singleShot(kCriticalDialogDelay, this, &messages::raiseCriticalDialog);
+
+  if (!Settings::value(Settings::Gui::AutoUpdateCheck).isValid()) {
+    showAndActivate();
+    Settings::setValue(Settings::Gui::AutoUpdateCheck, messages::showUpdateCheckOption(this));
+  }
+
+  if (Settings::value(Settings::Gui::AutoUpdateCheck).toBool()) {
+    m_versionChecker.checkLatest();
+  } else {
+    qDebug() << "update check disabled";
+  }
+
+  if (Settings::value(Settings::Core::StartedBefore).toBool()) {
+    if (ui->rbModeClient->isChecked() && ui->lineHostname->text().isEmpty())
+      return;
+    m_coreProcess.start();
+  }
+
+  // Do not call firstshow for any more show events
+  disconnect(this, &MainWindow::shown, this, &MainWindow::firstShown);
 }
 
 void MainWindow::settingsChanged(const QString &key)
@@ -379,8 +405,7 @@ void MainWindow::settingsChanged(const QString &key)
 
   if ((key == Settings::Security::Certificate) || (key == Settings::Security::KeySize) ||
       (key == Settings::Security::TlsEnabled) || (key == Settings::Security::CheckPeers)) {
-    const auto certificate = Settings::value(Settings::Security::Certificate).toString();
-    if (m_tlsUtility.isEnabled() && !QFile::exists(certificate)) {
+    if (m_tlsUtility.isEnabled() && !QFile::exists(Settings::value(Settings::Security::Certificate).toString())) {
       m_tlsUtility.generateCertificate();
     }
     updateSecurityIcon(m_lblSecurityStatus->isVisible());
@@ -518,19 +543,23 @@ void MainWindow::showMyFingerprint()
     return;
   }
 
-  deskflow::FingerprintDatabase db;
-  db.read(Settings::tlsLocalDb().toStdString());
-  if (db.fingerprints().size() != kTlsDbSize) {
+  FingerprintDatabase db;
+  db.read(Settings::tlsLocalDb());
+  if (db.fingerprints().isEmpty()) {
     if (regenerateLocalFingerprints())
       showMyFingerprint();
     return;
   }
 
-  QList<deskflow::FingerprintData> fingerprints;
-  fingerprints.reserve(db.fingerprints().size());
-  std::copy(db.fingerprints().begin(), db.fingerprints().end(), std::back_inserter(fingerprints));
+  Fingerprint sha256Print;
+  for (const auto &f : std::as_const(db.fingerprints())) {
+    if (f.type == Fingerprint::Type::SHA256) {
+      sha256Print = f;
+      break;
+    }
+  }
 
-  FingerprintDialog fingerprintDialog(this, fingerprints);
+  FingerprintDialog fingerprintDialog(this, sha256Print);
   fingerprintDialog.exec();
 }
 
@@ -567,9 +596,10 @@ void MainWindow::updateModeControls(bool serverMode)
     if (!startedBefore && !m_coreProcess.isStarted()) {
       qDebug() << "auto-starting core server for first time";
       m_coreProcess.start();
-      messages::showFirstServerStartMessage(this);
     }
   }
+
+  toggleCanRunCore((!serverMode && !ui->lineHostname->text().isEmpty()) || serverMode);
 }
 
 void MainWindow::updateSecurityIcon(bool visible)
@@ -604,24 +634,6 @@ void MainWindow::serverConnectionConfigureClient(const QString &clientName)
 
 void MainWindow::open()
 {
-
-  if (!Settings::value(Settings::Gui::AutoUpdateCheck).isValid()) {
-    showAndActivate();
-    Settings::setValue(Settings::Gui::AutoUpdateCheck, messages::showUpdateCheckOption(this));
-  }
-
-  if (Settings::value(Settings::Gui::AutoUpdateCheck).toBool()) {
-    m_versionChecker.checkLatest();
-  } else {
-    qDebug() << "update check disabled";
-  }
-
-  m_coreProcess.applyLogLevel();
-
-  if (Settings::value(Settings::Core::StartedBefore).toBool()) {
-    m_coreProcess.start();
-  }
-
   Settings::value(Settings::Gui::Autohide).toBool() ? hide() : showAndActivate();
 }
 
@@ -640,16 +652,16 @@ void MainWindow::setStatus(const QString &status)
 
 void MainWindow::createMenuBar()
 {
-  auto menuFile = new QMenu(tr("File"), this);
+  auto menuFile = new QMenu(tr("&File"), this);
   menuFile->addAction(m_actionStartCore);
   menuFile->addAction(m_actionStopCore);
   menuFile->addSeparator();
   menuFile->addAction(m_actionQuit);
 
-  auto menuEdit = new QMenu(tr("Edit"), this);
+  auto menuEdit = new QMenu(tr("&Edit"), this);
   menuEdit->addAction(m_actionSettings);
 
-  auto menuHelp = new QMenu(tr("Help"), this);
+  auto menuHelp = new QMenu(tr("&Help"), this);
   menuHelp->addAction(m_actionAbout);
   menuHelp->addAction(m_actionReportBug);
   menuHelp->addSeparator();
@@ -677,7 +689,8 @@ void MainWindow::setupTrayIcon()
 
 void MainWindow::applyConfig()
 {
-  ui->lineHostname->setText(Settings::value(Settings::Client::RemoteHost).toString());
+  if (!Settings::value(Settings::Client::RemoteHost).isNull())
+    ui->lineHostname->setText(Settings::value(Settings::Client::RemoteHost).toString());
   updateLocalFingerprint();
   setIcon();
 
@@ -688,14 +701,15 @@ void MainWindow::applyConfig()
   updateModeControls(coreMode == Settings::CoreMode::Server);
 }
 
-void MainWindow::saveSettings()
+void MainWindow::saveSettings() const
 {
   if (ui->rbModeClient->isChecked()) {
     Settings::setValue(Settings::Core::CoreMode, Settings::CoreMode::Client);
   } else if (ui->rbModeServer->isChecked()) {
     Settings::setValue(Settings::Core::CoreMode, Settings::CoreMode::Server);
   }
-  Settings::setValue(Settings::Client::RemoteHost, ui->lineHostname->text());
+  if (!ui->lineHostname->text().isEmpty())
+    Settings::setValue(Settings::Client::RemoteHost, ui->lineHostname->text());
   Settings::save();
 }
 
@@ -730,9 +744,8 @@ void MainWindow::handleLogLine(const QString &line)
   int maxScroll = verticalScroll->maximum();
   const auto scrollAtBottom = qAbs(currentScroll - maxScroll) <= kScrollBottomThreshold;
 
-  // only trim end instead of the whole line to prevent tab-indented debug
-  // filenames from losing their indentation.
-  ui->textLog->appendPlainText(line.trimmed());
+  // Never trim the log line; doing so would hide underlying bugs where newlines and space is added unintentionally.
+  ui->textLog->appendPlainText(line);
 
   if (scrollAtBottom) {
     verticalScroll->setValue(verticalScroll->maximum());
@@ -759,33 +772,25 @@ void MainWindow::checkConnected(const QString &line)
 
 void MainWindow::checkFingerprint(const QString &line)
 {
-  static const QRegularExpression re(R"(.*peer fingerprint: \(SHA1\) ([A-F0-9:]+) \(SHA256\) ([A-F0-9:]+))");
-  auto match = re.match(line);
-  if (!match.hasMatch()) {
+  static const auto tlsPeerMessage = QStringLiteral("peer fingerprint: ");
+  static const qsizetype msgLen = QString(tlsPeerMessage).length();
+
+  const qsizetype midStart = line.indexOf(tlsPeerMessage);
+  if (midStart == -1)
     return;
-  }
 
-  const deskflow::FingerprintData sha1 = {
-      deskflow::fingerprintTypeToString(deskflow::FingerprintType::SHA1),
-      deskflow::string::fromHex(match.captured(1).toStdString())
-  };
+  const auto sha256Text = line.mid(midStart + msgLen).remove(':');
 
-  const auto sha256Text = match.captured(2);
-
-  const deskflow::FingerprintData sha256 = {
-      deskflow::fingerprintTypeToString(deskflow::FingerprintType::SHA256),
-      deskflow::string::fromHex(sha256Text.toStdString())
-  };
+  const Fingerprint sha256 = {Fingerprint::Type::SHA256, QByteArray::fromHex(sha256Text.toLatin1())};
 
   const bool isClient = m_coreProcess.mode() == CoreMode::Client;
-
   if ((isClient && m_checkedServers.contains(sha256Text)) || (!isClient && m_checkedClients.contains(sha256Text))) {
     qDebug("ignoring fingerprint, already handled");
     return;
   }
 
-  deskflow::FingerprintDatabase db;
-  db.read(trustedFingerprintDb().toStdString());
+  FingerprintDatabase db;
+  db.read(trustedFingerprintDatabase());
 
   if (db.isTrusted(sha256)) {
     qDebug("fingerprint is trusted");
@@ -801,12 +806,16 @@ void MainWindow::checkFingerprint(const QString &line)
 
   auto dialogMode = isClient ? FingerprintDialogMode::Client : FingerprintDialogMode::Server;
 
-  FingerprintDialog fingerprintDialog(this, {sha1, sha256}, dialogMode);
+  FingerprintDialog fingerprintDialog(this, sha256, dialogMode);
   connect(&fingerprintDialog, &FingerprintDialog::requestLocalPrintsDialog, this, &MainWindow::showMyFingerprint);
 
   if (fingerprintDialog.exec() == QDialog::Accepted) {
     db.addTrusted(sha256);
-    db.write(trustedFingerprintDb().toStdString());
+    if (!db.write(trustedFingerprintDatabase())) {
+      qCritical().noquote() << "unable to write fingerprint to db:" << trustedFingerprintDatabase();
+      m_coreProcess.stop();
+      return;
+    }
     if (isClient) {
       m_checkedServers.removeAll(sha256Text);
       m_coreProcess.start();
@@ -922,9 +931,12 @@ void MainWindow::coreProcessStateChanged(CoreProcessState state)
 {
   updateStatus();
 
-  if (state == CoreProcessState::Started) {
+  if (state == CoreProcessState::Started && !Settings::value(Settings::Core::StartedBefore).toBool()) {
     qDebug() << "recording that core has started";
     Settings::setValue(Settings::Core::StartedBefore, true);
+    if (m_coreProcess.mode() == CoreMode::Server) {
+      messages::showFirstServerStartMessage(this);
+    }
   }
 
   if (state == CoreProcessState::Started || state == CoreProcessState::Starting ||
@@ -1006,24 +1018,15 @@ void MainWindow::updateLocalFingerprint()
   m_btnFingerprint->setVisible(tlsEnabled && QFile::exists(Settings::tlsLocalDb()));
 }
 
-void MainWindow::autoAddScreen(const QString name)
+void MainWindow::autoAddScreen(const QString &name)
 {
+  if (name.isEmpty())
+    return;
 
-  int r = m_serverConfig.autoAddScreen(name);
-  if (r != kAutoAddScreenOk) {
-    switch (r) {
-    case kAutoAddScreenManualServer:
-      showConfigureServer(
-          tr("Please add the server (%1) to the grid.").arg(Settings::value(Settings::Core::ScreenName).toString())
-      );
-      break;
-
-    case kAutoAddScreenManualClient:
-      showConfigureServer(
-          tr("Please add the server (%1) to the grid.").arg(Settings::value(Settings::Core::ScreenName).toString())
-      );
-      break;
-    }
+  if (m_serverConfig.autoAddScreen(name) == kAutoAddScreenManualClient) {
+    showConfigureServer(
+        tr("Please add the client (%1) to the grid.").arg(Settings::value(Settings::Core::ScreenName).toString())
+    );
   }
 }
 
@@ -1117,7 +1120,7 @@ void MainWindow::setHostName()
   applyConfig();
 }
 
-QString MainWindow::trustedFingerprintDb()
+QString MainWindow::trustedFingerprintDatabase() const
 {
   const bool isClient = m_coreProcess.mode() == CoreMode::Client;
   return isClient ? Settings::tlsTrustedServersDb() : Settings::tlsTrustedClientsDb();
@@ -1130,11 +1133,35 @@ bool MainWindow::regenerateLocalFingerprints()
     return false;
   }
 
-  TlsCertificate tls;
-  if (!tls.generateFingerprint(certificate)) {
+  if (TlsCertificate tls; !tls.generateFingerprint(certificate)) {
     return false;
   }
 
   updateLocalFingerprint();
   return true;
+}
+
+void MainWindow::daemonIpcClientConnectionFailed()
+{
+  if (deskflow::gui::messages::showDaemonOffline(this)) {
+    m_coreProcess.retryDaemon();
+  }
+}
+
+void MainWindow::toggleCanRunCore(bool enableButtons)
+{
+  ui->btnToggleCore->setEnabled(enableButtons);
+  ui->btnConnect->setEnabled(enableButtons);
+  ui->btnApplySettings->setEnabled(enableButtons);
+  m_actionStartCore->setEnabled(enableButtons);
+  m_actionStopCore->setEnabled(enableButtons);
+}
+
+void MainWindow::remoteHostChanged(const QString &newRemoteHost)
+{
+  m_coreProcess.setAddress(newRemoteHost);
+  toggleCanRunCore(!newRemoteHost.isEmpty() && ui->rbModeClient->isChecked());
+  if (newRemoteHost.isEmpty()) {
+    Settings::setValue(Settings::Client::RemoteHost, QVariant());
+  }
 }

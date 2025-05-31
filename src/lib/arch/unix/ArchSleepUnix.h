@@ -15,9 +15,9 @@
 class ArchSleepUnix : public IArchSleep
 {
 public:
-  ArchSleepUnix();
-  virtual ~ArchSleepUnix();
+  ArchSleepUnix() = default;
+  ~ArchSleepUnix() override = default;
 
   // IArchSleep overrides
-  virtual void sleep(double timeout);
+  void sleep(double timeout) override;
 };

@@ -24,7 +24,7 @@ static const char *g_priority[] = {"FATAL",  "ERROR",  "WARNING", "NOTE",   "INF
                                    "DEBUG1", "DEBUG2", "DEBUG3",  "DEBUG4", "DEBUG5"};
 
 // number of priorities
-static const int g_numPriority = (int)(sizeof(g_priority) / sizeof(g_priority[0]));
+static const int g_numPriority = 11;
 
 // if NDEBUG (not debug) is not specified, i.e. you're building in debug,
 // then set default log level to DEBUG, otherwise the max level is INFO.
@@ -115,12 +115,12 @@ std::vector<char> makeMessage(const char *filename, int lineNumber, const char *
 // Log
 //
 
-Log *Log::s_log = NULL;
+Log *Log::s_log = nullptr;
 
 Log::Log(bool singleton)
 {
   if (singleton) {
-    assert(s_log == NULL);
+    assert(s_log == nullptr);
   }
 
   // create mutex for multithread safe operation
@@ -143,10 +143,10 @@ Log::Log(Log *src)
 Log::~Log()
 {
   // clean up
-  for (OutputterList::iterator index = m_outputters.begin(); index != m_outputters.end(); ++index) {
+  for (auto index = m_outputters.begin(); index != m_outputters.end(); ++index) {
     delete *index;
   }
-  for (OutputterList::iterator index = m_alwaysOutputters.begin(); index != m_alwaysOutputters.end(); ++index) {
+  for (auto index = m_alwaysOutputters.begin(); index != m_alwaysOutputters.end(); ++index) {
     delete *index;
   }
   ARCH->closeMutex(m_mutex);
@@ -154,7 +154,7 @@ Log::~Log()
 
 Log *Log::getInstance()
 {
-  assert(s_log != NULL);
+  assert(s_log != nullptr);
   return s_log;
 }
 
@@ -210,7 +210,7 @@ void Log::print(const char *file, int line, const char *fmt, ...)
 
 void Log::insert(ILogOutputter *adoptedOutputter, bool alwaysAtHead)
 {
-  assert(adoptedOutputter != NULL);
+  assert(adoptedOutputter != nullptr);
 
   ArchMutexLock lock(m_mutex);
   if (alwaysAtHead) {
@@ -241,7 +241,7 @@ void Log::pop_front(bool alwaysAtHead)
 
 bool Log::setFilter(const char *maxPriority)
 {
-  if (maxPriority != NULL) {
+  if (maxPriority != nullptr) {
     for (int i = 0; i < g_numPriority; ++i) {
       if (strcmp(maxPriority, g_priority[i]) == 0) {
         setFilter(i);
@@ -265,10 +265,10 @@ int Log::getFilter() const
   return m_maxPriority;
 }
 
-void Log::output(ELevel priority, char *msg)
+void Log::output(ELevel priority, const char *msg)
 {
   assert(priority >= -1 && priority < g_numPriority);
-  assert(msg != NULL);
+  assert(msg != nullptr);
   if (!msg)
     return;
 

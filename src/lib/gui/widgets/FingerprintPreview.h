@@ -7,12 +7,16 @@
 #pragma once
 
 #include <QFrame>
-#include <net/FingerprintData.h>
+#include <net/Fingerprint.h>
 
 class FingerprintPreview : public QFrame
 {
   Q_OBJECT
 public:
-  explicit FingerprintPreview(QWidget *parent, const QList<deskflow::FingerprintData> &fingerprints = {});
-  ~FingerprintPreview() = default;
+  explicit FingerprintPreview(QWidget *parent, const Fingerprint &fingerprint = {});
+  ~FingerprintPreview() override = default;
+
+private:
+  QLayout *emptyLayout();
+  QLayout *sha256Layout(const Fingerprint &fingerprint = {});
 };

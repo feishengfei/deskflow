@@ -45,8 +45,8 @@ class ServerApp : public App
   using ServerConfig = deskflow::server::Config;
 
 public:
-  ServerApp(IEventQueue *events);
-  virtual ~ServerApp();
+  explicit ServerApp(IEventQueue *events);
+  ~ServerApp() override = default;
 
   //
   // IApp overrides
@@ -85,8 +85,8 @@ public:
   void handleClientsDisconnected(const Event &, void *);
   void closeServer(Server *server);
   void stopRetryTimer();
-  void updateStatus();
-  void updateStatus(const std::string &msg);
+  void updateStatus() const;
+  void updateStatus(const std::string_view &msg) const;
   void closeClientListener(ClientListener *listen);
   void stopServer();
   void closePrimaryClient(PrimaryClient *primaryClient);
@@ -128,16 +128,11 @@ private:
   ISocketFactory *getSocketFactory() const;
   NetworkAddress getAddress(const NetworkAddress &address) const;
 
-  Server *m_server;
-  EServerState m_serverState;
-  deskflow::Screen *m_serverScreen;
-  PrimaryClient *m_primaryClient;
-  ClientListener *m_listener;
-  EventQueueTimer *m_timer;
-  NetworkAddress *m_deskflowAddress;
-#if SYSAPI_WIN32
-  inline static const std::string CONFIG_NAME = std::string(kAppName) + ".sgc";
-#elif SYSAPI_UNIX
-  inline static const std::string CONFIG_NAME = std::string(kAppName) + ".conf";
-#endif
+  Server *m_server = nullptr;
+  EServerState m_serverState = EServerState::kUninitialized;
+  deskflow::Screen *m_serverScreen = nullptr;
+  PrimaryClient *m_primaryClient = nullptr;
+  ClientListener *m_listener = nullptr;
+  EventQueueTimer *m_timer = nullptr;
+  NetworkAddress *m_deskflowAddress = nullptr;
 };
