@@ -1,3 +1,11 @@
+deskflow (1.22.0+dfsg-1) unstable; urgency=medium
+
+  * New upstream version 1.22.0+dfsg
+  * debian/patches/disable-update-check.patch
+    - Refresh patch for disabling auto update check
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Sat, 31 May 2025 22:38:00 +0900
+
 deskflow (1.21.2+dfsg-1) unstable; urgency=medium
 
   * New upstream version 1.21.2+dfsg
