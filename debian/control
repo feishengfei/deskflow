@@ -4,6 +4,7 @@ Priority: optional
 Maintainer: HAYASHI Kentaro <kenhys@xdump.org>
 Rules-Requires-Root: no
 Build-Depends:
+ architecture-is-little-endian,
  debhelper-compat (= 13),
  cmake,
  libcli11-dev,

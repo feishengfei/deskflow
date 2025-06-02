@@ -1,2 +1,1 @@
 disable-update-check.patch
-omit-little-endian-unittests.patch
