@@ -1,3 +1,12 @@
+deskflow (1.22.0+dfsg-4) unstable; urgency=medium
+
+  * debian/tests
+    * Add minimum autopkgtests
+  * debian/rules
+    * Fix P:trailing-whitespace
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Mon, 30 Jun 2025 18:43:59 +0900
+
 deskflow (1.22.0+dfsg-3) unstable; urgency=medium
 
   * debian/control
