@@ -18,4 +18,3 @@ override_dh_auto_install:
 	rm -rf $(CURDIR)/debian/deskflow/usr/share/licenses
 	mkdir -p $(CURDIR)/debian/tmp/usr/share/man/man1
 	cp $(CURDIR)/debian/deskflow/usr/share/man/man1/*.1 $(CURDIR)/debian/tmp/usr/share/man/man1/
-
