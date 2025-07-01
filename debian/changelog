@@ -1,3 +1,9 @@
+deskflow (1.22.0+dfsg-5) unstable; urgency=medium
+
+  * Drop broken autopkgtest case
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Tue, 01 Jul 2025 10:10:25 +0900
+
 deskflow (1.22.0+dfsg-4) unstable; urgency=medium
 
   * debian/tests
