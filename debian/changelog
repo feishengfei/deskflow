@@ -1,3 +1,10 @@
+deskflow (1.22.0+dfsg-7) unstable; urgency=medium
+
+  * debian/control
+    * Drop needless architecture-is-little-endian
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Wed, 02 Jul 2025 19:01:03 +0900
+
 deskflow (1.22.0+dfsg-6) unstable; urgency=medium
 
   * debian/control
