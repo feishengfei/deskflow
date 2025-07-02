@@ -1,3 +1,10 @@
+deskflow (1.22.0+dfsg-6) unstable; urgency=medium
+
+  * debian/control
+    * Use unsupported-architecture explicitly
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Wed, 02 Jul 2025 13:16:12 +0900
+
 deskflow (1.22.0+dfsg-5) unstable; urgency=medium
 
   * Drop broken autopkgtest case
