@@ -27,7 +27,6 @@ class ScreenSetupModel : public QAbstractTableModel
 public:
   ScreenSetupModel(ScreenList &screens, int numColumns, int numRows);
 
-public:
   static const QString &mimeType()
   {
     return m_MimeType;
@@ -55,7 +54,7 @@ public:
   QMimeData *mimeData(const QModelIndexList &indexes) const override;
   bool isFull() const;
 
-signals:
+Q_SIGNALS:
   void screensChanged();
 
 protected:
