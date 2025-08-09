@@ -11,7 +11,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 
-enum FingerprintDialogMode
+enum class FingerprintDialogMode
 {
   Local,
   Client,
@@ -32,7 +32,7 @@ public:
   );
   ~FingerprintDialog() override = default;
 
-signals:
+Q_SIGNALS:
   void requestLocalPrintsDialog();
 
 private:

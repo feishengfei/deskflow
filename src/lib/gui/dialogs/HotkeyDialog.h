@@ -25,13 +25,12 @@ public:
   HotkeyDialog(QWidget *parent, Hotkey &hotkey);
   ~HotkeyDialog() override;
 
-public:
   const Hotkey &hotkey() const
   {
     return m_Hotkey;
   }
 
-protected slots:
+protected Q_SLOTS:
   void accept() override;
 
 protected:
