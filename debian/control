@@ -31,7 +31,7 @@ Build-Depends:
  qt6-tools-dev,
  x11proto-dev,
  help2man,
- unsupported-architecture [s390x hppa hurd-amd64 hurd-i386 m68k powerpc ppc64 sparc64 x32]
+ unsupported-architecture [hppa hurd-amd64 hurd-i386 m68k powerpc ppc64 sparc64 x32]
 Standards-Version: 4.7.2
 Homepage: https://github.com/deskflow/deskflow
 Vcs-Browser: https://salsa.debian.org/debian/deskflow
