@@ -1,3 +1,12 @@
+deskflow (1.23.0+dfsg-2) unstable; urgency=medium
+
+  * debian/control
+    * Allow s390x (Drop from unsupported-architecture list)
+  * debian/patches/patches/github8851-fix-failure-s390.patch
+    * Apply patch for s390x
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Tue, 19 Aug 2025 21:17:08 +0900
+
 deskflow (1.23.0+dfsg-1) unstable; urgency=medium
 
   * New upstream version 1.23.0+dfsg
