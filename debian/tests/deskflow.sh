@@ -8,7 +8,7 @@ PACKAGE_VERSION=$(xvfb-run deskflow --version | head -n 1 | cut -d' ' -f2 | sed 
 
 echo "Testing $0"
 
-if [ "$PACKAGE_VERSION" = "${CHANGELOG_VERSION}.0" ]; then
+if [ "$PACKAGE_VERSION" = "${CHANGELOG_VERSION}" ]; then
     echo "Pass"
 else
     echo "deskflow: package version and changelog version must be matched"
