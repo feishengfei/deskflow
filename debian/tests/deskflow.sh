@@ -4,7 +4,7 @@ TEST_DIR=$(dirname $(realpath $0))
 # e.g. 1.22.0+dfsg-3 => 1.22.0
 CHANGELOG_VERSION=$(dpkg-parsechangelog -l$TEST_DIR/../changelog | grep Version | cut -d' ' -f2 | cut -d'+' -f1)
 # e.g v1.22.0.0, => v1.22.0.0
-PACKAGE_VERSION=$(deskflow --version | head -n 1 | cut -d' ' -f2 | sed -e 's/,//')
+PACKAGE_VERSION=$(xvfb-run deskflow --version | head -n 1 | cut -d' ' -f2 | sed -e 's/,//')
 
 echo "Testing $0"
 
