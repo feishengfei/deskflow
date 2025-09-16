@@ -11,7 +11,6 @@
 
 struct Fingerprint
 {
-private:
   Q_GADGET
   inline static QString m_type_sha1 = QStringLiteral("sha1");
   inline static QString m_type_sha256 = QStringLiteral("sha256");
@@ -30,7 +29,7 @@ public:
 
   bool isValid() const;
 
-  bool operator==(const Fingerprint &other) const;
+  bool operator==(const Fingerprint &other) const = default;
   QString toDbLine() const;
   static Fingerprint fromDbLine(const QString &line);
   static QString typeToString(Fingerprint::Type type);

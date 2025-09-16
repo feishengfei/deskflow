@@ -1,13 +1,12 @@
 /*
  * Deskflow -- mouse and keyboard sharing utility
+ * SPDX-FileCopyrightText: (C) 2025 Deskflow Developers
  * SPDX-FileCopyrightText: (C) 2012 - 2016 Symless Ltd.
  * SPDX-FileCopyrightText: (C) 2012 Nick Bolton
  * SPDX-License-Identifier: GPL-2.0-only WITH LicenseRef-OpenSSL-Exception
  */
 
 #pragma once
-
-#include "common/IInterface.h"
 
 using StartupFunc = int (*)(int, char **);
 
@@ -18,9 +17,10 @@ class Screen;
 
 class IEventQueue;
 
-class IApp : public IInterface
+class IApp
 {
 public:
+  virtual ~IApp() = default;
   virtual void setByeFunc(void (*bye)(int)) = 0;
   virtual deskflow::ArgsBase &argsBase() const = 0;
   virtual int standardStartup(int argc, char **argv) = 0;
