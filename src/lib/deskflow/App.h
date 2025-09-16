@@ -109,14 +109,14 @@ public:
     return *s_instance;
   }
 
-  void (*m_bye)(int);
+  void handleScreenError() const;
 
 protected:
   void runEventsLoop(void *);
 
-  IEventQueue *m_events = nullptr;
-
 private:
+  void (*m_bye)(int);
+  IEventQueue *m_events = nullptr;
   deskflow::ArgsBase *m_args;
   static App *s_instance;
   FileLogOutputter *m_fileLog = nullptr;

@@ -19,14 +19,14 @@
 
 #include <memory>
 
-enum EServerState
+enum class ServerState
 {
-  kUninitialized,
-  kInitializing,
-  kInitializingToStart,
-  kInitialized,
-  kStarting,
-  kStarted
+  Uninitialized,
+  Initializing,
+  InitializingToStart,
+  Initialized,
+  Starting,
+  Started
 };
 
 class Server;
@@ -87,8 +87,6 @@ public:
   void handleClientConnected(const Event &e, ClientListener *listener);
   void closeServer(Server *server);
   void stopRetryTimer();
-  void updateStatus() const;
-  void updateStatus(const std::string_view &msg) const;
   void closeClientListener(ClientListener *listen);
   void stopServer();
   void closePrimaryClient(PrimaryClient *primaryClient);
@@ -98,7 +96,6 @@ public:
   void retryHandler();
   deskflow::Screen *openServerScreen();
   PrimaryClient *openPrimaryClient(const std::string &name, deskflow::Screen *screen);
-  void handleScreenError();
   void handleSuspend();
   void handleResume();
   ClientListener *openClientListener(const NetworkAddress &address);
@@ -131,7 +128,7 @@ private:
 
   bool m_suspended = false;
   Server *m_server = nullptr;
-  EServerState m_serverState = EServerState::kUninitialized;
+  ServerState m_serverState = ServerState::Uninitialized;
   deskflow::Screen *m_serverScreen = nullptr;
   PrimaryClient *m_primaryClient = nullptr;
   ClientListener *m_listener = nullptr;

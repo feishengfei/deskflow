@@ -9,6 +9,7 @@
 #include "arch/Arch.h"
 #include "base/LogLevel.h"
 #include "base/LogOutputters.h"
+#include "common/Common.h"
 #include "common/Constants.h"
 
 #include <cstdarg>
@@ -16,7 +17,10 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <iostream>
+
+#ifndef __APPLE__
+#include <format>
+#endif
 
 const int kPriorityPrefixLength = 3;
 
@@ -69,10 +73,17 @@ void makeTimeString(std::vector<char> &buffer)
   localtime_r(&t, &tm);
 #endif
 
+#ifndef __APPLE__
+  std::format_to_n(
+      buffer.data(), buffer.size(), "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", tm.tm_year + yearOffset,
+      tm.tm_mon + monthOffset, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec
+  );
+#else
   snprintf(
       buffer.data(), buffer.size(), "%04i-%02i-%02iT%02i:%02i:%02i", tm.tm_year + yearOffset, tm.tm_mon + monthOffset,
       tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec
   );
+#endif
 }
 
 std::vector<char> makeMessage(const char *filename, int lineNumber, const char *message, LogLevel priority)
@@ -89,7 +100,13 @@ std::vector<char> makeMessage(const char *filename, int lineNumber, const char *
   makeTimeString(timeBuffer);
 
   size_t timestampLength = strnlen(timeBuffer.data(), timeBufferSize);
-  size_t priorityLength = strnlen(g_priority[currentPriority], priorityMaxSize);
+
+  auto sectionName = "IPC";
+  if (priority != LogLevel::IPC) {
+    sectionName = g_priority[currentPriority];
+  }
+
+  size_t priorityLength = strnlen(sectionName, priorityMaxSize);
   size_t messageLength = strnlen(message, SIZE_MAX);
   size_t bufferSize = baseSize + timestampLength + priorityLength + messageLength;
 
@@ -100,14 +117,23 @@ std::vector<char> makeMessage(const char *filename, int lineNumber, const char *
     bufferSize += filenameLength + lineNumberLength;
 
     std::vector<char> buffer(bufferSize);
-    snprintf(
-        buffer.data(), bufferSize, "[%s] %s: %s\n\t%s:%d", timeBuffer.data(), g_priority[currentPriority], message,
-        filename, lineNumber
+#ifndef __APPLE__
+    std::format_to_n(
+        buffer.data(), bufferSize, "[{}] {}: {}\n\t{}:{}", timeBuffer.data(), sectionName, message, filename, lineNumber
     );
+#else
+    snprintf(
+        buffer.data(), bufferSize, "[%s] %s: %s\n\t%s:%d", timeBuffer.data(), sectionName, message, filename, lineNumber
+    );
+#endif
     return buffer;
   } else {
     std::vector<char> buffer(bufferSize);
-    snprintf(buffer.data(), bufferSize, "[%s] %s: %s", timeBuffer.data(), g_priority[currentPriority], message);
+#ifndef __APPLE__
+    std::format_to_n(buffer.data(), bufferSize, "[{}] {}: {}", timeBuffer.data(), sectionName, message);
+#else
+    snprintf(buffer.data(), bufferSize, "[%s] %s: %s", timeBuffer.data(), sectionName, message);
+#endif
     return buffer;
   }
 }
@@ -266,7 +292,7 @@ LogLevel Log::getFilter() const
 
 void Log::output(LogLevel priority, const char *msg)
 {
-  assert(static_cast<int>(priority) >= -1 && static_cast<int>(priority) < g_numPriority);
+  assert(static_cast<int>(priority) >= -2 && static_cast<int>(priority) < g_numPriority);
   assert(msg != nullptr);
   if (!msg)
     return;
