@@ -1,2 +1,2 @@
 Tests: deskflow.sh
-Depends: @builddeps@, deskflow, xvfb
+Depends: @builddeps@, deskflow, xvfb, xauth
