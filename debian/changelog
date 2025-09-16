@@ -1,3 +1,11 @@
+deskflow (1.24.0+dfsg-1) unstable; urgency=medium
+
+  * New upstream version 1.24.0+dfsg
+  * debian/patches/patches/github8851-fix-failure-s390.patch
+    * Drop needless patch file which was already merged into upstream.
+
+ -- Kentaro Hayashi <kenhys@xdump.org>  Tue, 16 Sep 2025 20:28:07 +0900
+
 deskflow (1.23.0+dfsg-2) unstable; urgency=medium
 
   * debian/control
