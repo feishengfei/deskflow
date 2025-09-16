@@ -1,2 +1,2 @@
-Tests: deskflow-client.sh, deskflow-server.sh
+Tests: deskflow.sh
 Depends: @builddeps@, deskflow
